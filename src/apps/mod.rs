@@ -4,7 +4,6 @@
 //! FileKind 에 해당하는 경우라면 open() 의 match 에 한 줄만 더하면 된다.
 
 mod credits;
-mod datetime;
 mod doors_game;
 mod game3d;
 // 창 안 3D 게임 대사의 번역 언어를 main 이 프레임마다 알려 준다.
@@ -15,8 +14,6 @@ mod game_installer;
 mod explorer;
 mod image_viewer;
 mod mail;
-mod maze_game;
-pub mod minigame;
 mod notepad;
 mod text_edit;
 mod official_site;
@@ -28,12 +25,10 @@ mod video_player;
 mod widgets;
 
 pub use credits::CreditsApp;
-pub use datetime::DateTimeApp;
 pub use doors_game::{preview_start_room, DoorsGameApp};
 pub use game_installer::GameInstallerApp;
 pub use explorer::{ExplorerApp, ExplorerLocation};
 pub use image_viewer::ImageViewerApp;
-pub use maze_game::MazeGameApp;
 pub use mail::{mail_from, mail_subject, MailApp, MailAttachment, SentMailView};
 pub use notepad::NotepadApp;
 pub use official_site::OfficialSiteApp;
@@ -49,7 +44,7 @@ use std::rc::Rc;
 
 use miniquad::RenderingBackend;
 
-use crate::foundation::{display_name, DoorsProgress, FileId, FileKind, FileOrigin, FileSystem, MailId, MazeProgress, MiniKind, MiniProgress, Settings, APPDATA_NAME};
+use crate::foundation::{display_name, DoorsProgress, FileId, FileKind, FileOrigin, FileSystem, MailId, Settings};
 use crate::render::gfx::{Assets, Rect, Renderer};
 use crate::scenes::Input;
 use crate::ui::{icon_of, IconType};
@@ -85,26 +80,14 @@ pub enum AppAction {
     SendNewMail { to: String, subject: String, body: String, attachments: Vec<(FileId, String)> },
     // 설치 마법사의 진행바가 다 참 — fs.game_installed 를 켜고 바탕화면에 게임
     // 아이콘(test.exe)을 만들어달라는 요청. 마법사 창은 그대로 둔다(Finish 로 닫음).
-    InstallComplete(Option<MiniKind>),
-    // 게임 안에서 방에 꽃이 없다는 걸 확인함 — 두 번째 메일(꽃을 구할 수 있는 곳을 안다는)을
-    // 도착시켜달라는 요청. 여러 번 와도 한 번만 도착한다.
-    FlowerAbsenceChecked,
+    InstallComplete,
     // 문 게임에서 편지를 우편함에 넣음 — 같은 내용의 편지 메일이 도착하게 해달라는 요청.
     LetterSent,
     // 창 안 게임의 진행 상황이 바뀜 — fs 에 기록하고 저장해달라는 요청(창을 닫았다 열어도 이어진다).
     SaveDoors(DoorsProgress),
-    SaveMaze(MazeProgress),
-    // 서브 게임에서 씨앗을 심음 — 잠시 뒤 시간 힌트 메일이 오게 해달라는 요청.
-    SeedPlanted,
-    // 서브 게임에서 꽃을 우체통에 넣음 — 꽃 사진이 첨부된 메일이 오게 해달라는 요청.
-    FlowerSent,
-    // 미니게임의 진행이 바뀜 — fs 에 기록하고 저장해달라는 요청.
-    SaveMini(MiniKind, MiniProgress),
     // 게임 안에서 한 일 때문에 이 메일이 도착해야 한다는 요청(이미 도착했으면 아무 일도 없다).
     DeliverMail(MailId),
     SaveText(FileId, String), // 메모장 — 고친 글을 이 파일에 저장해 달라는 요청(자동 저장)
-    SetClockOffset(i64), // 날짜 및 시간 조정 창 — 가상 시계 차이(초)를 이 값으로 바꾸고 저장해 달라는 요청
-    ResendMini(MiniKind), // 미션 NPC/기계의 "다시 받기" — 그 미니게임의 안내 메일과 첨부를 다시 받을 수 있게 한다
 }
 
 // File Explorer 사이드바 드래그로 파일을 옮길 수 있는 대상 — Desktop/Downloads 는
@@ -333,7 +316,7 @@ pub fn open(fs: &FileSystem, id: FileId, settings: &Rc<RefCell<Settings>>) -> Op
         // 메일로 받은 "test Setup.exe" — 설치 마법사. 이미 설치됐으면 곧장 "이미
         // 설치됨" 페이지로 연다. 대화상자라 크기 고정.
         FileKind::GameSetup => Opened {
-            app: Box::new(GameInstallerApp::new(None, fs.game_installed, false, settings.clone())),
+            app: Box::new(GameInstallerApp::new(fs.game_installed, settings.clone())),
             title: name,
             size: (360.0, 220.0),
             maximized: false,
@@ -341,39 +324,6 @@ pub fn open(fs: &FileSystem, id: FileId, settings: &Rc<RefCell<Settings>>) -> Op
             maximizable: false,
             movable: true,
             min_size: (360.0, 220.0),
-        },
-        // 미니게임 설치 파일(SHY_EYE Setup.exe 등) — 같은 설치 마법사를 그 게임 이름으로 연다.
-        FileKind::MiniSetup(kind) => Opened {
-            app: Box::new(GameInstallerApp::new(Some(*kind), fs.mini_installed[kind.index()], fs.mini_installed.iter().any(|&b| b), settings.clone())),
-            title: name,
-            size: (360.0, 220.0),
-            maximized: false,
-            resizable: false,
-            maximizable: false,
-            movable: true,
-            min_size: (360.0, 220.0),
-        },
-        // 설치된 미니게임 — 2D 게임 창.
-        FileKind::MiniGame(kind) => Opened {
-            app: minigame::new_app(*kind, fs.minis[kind.index()], settings.clone()),
-            title: name,
-            size: (minigame::WIN_W, minigame::WIN_H),
-            maximized: false,
-            resizable: false,
-            maximizable: false,
-            movable: true,
-            min_size: (minigame::WIN_W, minigame::WIN_H),
-        },
-        // 서브 게임(test2.exe) — 미로 게임. 창 안 3D 게임이라 test.exe 와 같은 창 설정.
-        FileKind::SubGame => Opened {
-            app: Box::new(MazeGameApp::new(fs.maze_progress.clone())),
-            title: name,
-            size: (486.0, 386.0),
-            maximized: false,
-            resizable: true,
-            maximizable: true,
-            movable: true,
-            min_size: (246.0, 206.0),
         },
         // 설치가 끝나 바탕화면에 생긴 게임(test.exe) — 별도 실행 파일이 아니라 이 OS 안의 창 하나로
         // 돈다. 게임 화면은 창 안에 4:3 으로 맞춰 넣으므로(남는 곳은 검은 띠) 크기
@@ -410,26 +360,16 @@ fn folder_items(fs: &FileSystem, ids: &[FileId]) -> ExplorerItems {
     ids.iter().map(|&cid| (cid, fs.get(cid).name.clone(), icon_of(fs.get(cid)))).collect()
 }
 
-// File Explorer 의 고정 카테고리(Downloads/Desktop/AppData). Downloads 는 메일 등에서 실제로 "다운로드"한 파일만,
+// File Explorer 의 고정 카테고리(Downloads/Desktop). Downloads 는 메일 등에서 실제로 "다운로드"한 파일만,
 // Desktop 은 바탕화면 그대로(단, self_id — 지금 보고 있는 File Explorer 자기 자신
 // — 는 목록에 안 나오게 뺀다. 안에서 자길 또 열 이유가 없다). 탭 이름 자체("Downloads"
 // 등)는 트리 위치 찾기/드래그앤드롭 목적지 매칭에 쓰는 언어 불변 키라 번역하지
 // 않고, explorer.rs 가 화면에 그릴 때만 category_label() 로 번역한다.
 fn explorer_tabs(fs: &FileSystem, self_id: FileId) -> ExplorerTabs {
     let downloads = folder_items(fs, &fs.downloads);
-    let appdata = fs.find_by_name(APPDATA_NAME).map_or_else(Vec::new, |id| match &fs.get(id).kind {
-        FileKind::Folder { children } => folder_items(fs, children),
-        _ => Vec::new(),
-    });
     let desktop = folder_items(fs, &fs.desktop.iter().copied().filter(|&fid| fid != self_id).collect::<Vec<_>>());
     // (예전에 있던 Videos/Images 가상 탭은 없앴다 — 사진/영상은 그 파일이 있는 폴더에서 연다.)
-    let mut tabs = vec![("Downloads".to_string(), downloads, None, None), ("Desktop".to_string(), desktop, None, None)];
-    // AppData 폴더 노드의 내용 — 설치한 게임의 폴더가 여기 생긴다(gamefiles.rs). 아직 아무것도 설치하지 않았으면 빈 탭을 보여
-    // 주지 않는다(게임을 설치하는 순간 이 탭이 새로 나타난다).
-    if !appdata.is_empty() {
-        tabs.push((APPDATA_NAME.to_string(), appdata, None, None));
-    }
-    tabs
+    vec![("Downloads".to_string(), downloads, None, None), ("Desktop".to_string(), desktop, None, None)]
 }
 
 // 폴더(folder_id)를 새 창 대신 이미 열려있는 File Explorer(explorer_id) 창 "안에서"
@@ -504,32 +444,25 @@ pub fn explorer_app_refreshed(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::foundation::GAME_FOLDER_NAME;
 
-    fn child(fs: &FileSystem, folder: FileId, name: &str) -> FileId {
-        match &fs.get(folder).kind {
-            FileKind::Folder { children } => children.iter().copied().find(|&c| fs.get(c).name == name).unwrap_or_else(|| panic!("{name}")),
-            _ => panic!("폴더가 아니다"),
-        }
-    }
-
-    // AppData\test 안의 assets\sound 처럼 폴더 안의 폴더로 들어가도, 지나온 폴더들(AppData → test → assets)
-    // 이 트리에 그대로 남아야 한다 — 예전엔 한 칸 들어갈 때마다 부모 탭이 사라져 "밖으로 튕긴" 것처럼 보였다.
+    // 바탕화면의 폴더 안의 폴더로 들어가도, 지나온 폴더들(Desktop → outer → inner → deepest)이 트리에 그대로 남아야 한다
+    // — 예전엔 한 칸 들어갈 때마다 부모 탭이 사라져 "밖으로 튕긴" 것처럼 보였다.
     #[test]
     fn nested_folder_keeps_its_ancestors_in_the_tree() {
         let mut fs = FileSystem::new();
-        crate::gamefiles::install_into(&mut fs);
         let explorer = fs.find_by_name(crate::foundation::MY_COMPUTER_NAME).unwrap();
-        let appdata = fs.find_by_name(APPDATA_NAME).unwrap();
-        let test = child(&fs, appdata, GAME_FOLDER_NAME);
-        let assets = child(&fs, test, "assets");
-        let sound = child(&fs, assets, "sound");
+        let deepest = fs.add("deepest", FileKind::Folder { children: Vec::new() });
+        let inner = fs.add("inner", FileKind::Folder { children: Vec::new() });
+        let outer = fs.add("outer", FileKind::Folder { children: Vec::new() });
+        fs.add_to_folder(inner, deepest);
+        fs.add_to_folder(outer, inner);
+        fs.desktop.push(outer);
         let settings = Rc::new(RefCell::new(Settings::default()));
 
         for (target, expected) in [
-            (test, vec!["AppData", "test"]),
-            (assets, vec!["AppData", "test", "assets"]),
-            (sound, vec!["AppData", "test", "assets", "sound"]),
+            (outer, vec!["Desktop", "outer"]),
+            (inner, vec!["Desktop", "outer", "inner"]),
+            (deepest, vec!["Desktop", "outer", "inner", "deepest"]),
         ] {
             let mut app = explorer_app_for_folder(&fs, explorer, target, &settings);
             let app = app.as_any_mut().downcast_mut::<ExplorerApp>().unwrap();
@@ -540,7 +473,7 @@ mod tests {
             for (k, name) in expected.iter().enumerate().skip(1) {
                 assert_eq!(trail[pos + k], (name.to_string(), Some(expected[k - 1].to_string())), "{expected:?}");
             }
-            // 들여쓰기 깊이도 한 단계씩 늘어난다(카테고리 0, test 1, assets 2 ...).
+            // 들여쓰기 깊이도 한 단계씩 늘어난다(카테고리 0, outer 1, inner 2 ...).
             for (k, name) in expected.iter().enumerate() {
                 let i = trail.iter().position(|(n, _)| n == name).unwrap();
                 assert_eq!(app.tab_depth(i), k, "{name}");
@@ -548,16 +481,12 @@ mod tests {
         }
     }
 
-    // AppData 탭은 뭔가 설치된 뒤에야 나타난다(빈 탭을 미리 보여 주지 않는다).
+    // 고정 카테고리는 Downloads 와 Desktop 둘뿐이다(AppData 탭은 없앴다).
     #[test]
-    fn the_appdata_tab_appears_only_after_something_is_installed() {
-        let mut fs = FileSystem::new();
-        fs.ensure_appdata();
+    fn only_downloads_and_desktop_are_fixed_categories() {
+        let fs = FileSystem::new();
         let explorer = fs.find_by_name(crate::foundation::MY_COMPUTER_NAME).unwrap();
-        let names = |fs: &FileSystem| explorer_tabs(fs, explorer).into_iter().map(|t| t.0).collect::<Vec<_>>();
-        assert_eq!(names(&fs), vec!["Downloads", "Desktop"]);
-        crate::gamefiles::install_into(&mut fs);
-        assert_eq!(names(&fs), vec!["Downloads", "Desktop", "AppData"]);
+        let names = explorer_tabs(&fs, explorer).into_iter().map(|t| t.0).collect::<Vec<_>>();
+        assert_eq!(names, vec!["Downloads", "Desktop"]);
     }
 }
-

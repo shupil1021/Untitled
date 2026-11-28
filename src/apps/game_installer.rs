@@ -13,7 +13,7 @@ use std::rc::Rc;
 
 use miniquad::RenderingBackend;
 
-use crate::foundation::{Language, MiniKind, Settings, GAME_FOLDER_NAME};
+use crate::foundation::{Language, Settings};
 use crate::random::{LoadCurve, Rng};
 use crate::render::gfx::{Assets, Color, Rect, Renderer};
 use crate::strings::{common, game_installer as s, t};
@@ -22,7 +22,6 @@ use crate::ui::*;
 use super::{App, AppAction, WinInput};
 
 const INSTALL_DURATION: f32 = 2.6; // 진행바가 다 차는 데 걸리는 시간(초) — 가짜 설치라 적당히 짧게
-const QUICK_DURATION: f32 = 1.4; // 이미 다른 미니게임을 설치해 본 뒤의 설치 — 같은 절차를 반복시키지 않고 짧게 끝낸다
 const FINISH_HOLD: f32 = 0.6; // 진행바가 100% 를 찍은 뒤 "Done." 을 잠깐 보여주는 시간(초)
 const BTN_W: f32 = 74.0;
 const BTN_H: f32 = 24.0;
@@ -39,10 +38,6 @@ enum Page {
 }
 
 pub struct GameInstallerApp {
-    // 어느 게임의 설치 마법사인지 — None 이면 메인 게임(test), Some 이면 그 미니게임. 문구 속의 게임 이름에 쓴다.
-    kind: Option<MiniKind>,
-    // 두 번째부터의 미니게임 설치 — Welcome/Finish 클릭 없이 진행바만 돌고 저절로 닫힌다.
-    quick: bool,
     page: Page,
     elapsed: f32,
     progress: f32,
@@ -55,41 +50,15 @@ pub struct GameInstallerApp {
 impl GameInstallerApp {
     // already_installed 면(fs.game_installed 가 이미 true) Welcome 부터 다시 태우지
     // 않고 바로 AlreadyInstalled 페이지로 연다.
-    // quick 이면 처음 보는 설치가 아니라서(다른 미니게임을 이미 설치했다) 마법사 페이지를 건너뛴다.
-    pub(super) fn new(kind: Option<MiniKind>, already_installed: bool, quick: bool, settings: Rc<RefCell<Settings>>) -> GameInstallerApp {
-        let quick = quick && !already_installed;
+    pub(super) fn new(already_installed: bool, settings: Rc<RefCell<Settings>>) -> GameInstallerApp {
         GameInstallerApp {
-            kind,
-            quick,
-            page: if already_installed {
-                Page::AlreadyInstalled
-            } else if quick {
-                Page::Installing
-            } else {
-                Page::Welcome
-            },
+            page: if already_installed { Page::AlreadyInstalled } else { Page::Welcome },
             elapsed: 0.0,
             progress: 0.0,
             finish_hold: 0.0,
             sent_complete: false,
             load_curve: LoadCurve::random(&mut Rng::from_time()),
             settings,
-        }
-    }
-
-    // 설치 마법사 문구는 게임 이름이 "test" 로 적혀 있어서, 미니게임이면 그 이름으로 바꿔 보여준다.
-    fn text(&self, lang: Language, line: &crate::strings::S) -> String {
-        let text = t(lang, *line);
-        match self.kind {
-            Some(kind) => text.replace("test", kind.app_name()),
-            None => text.to_string(),
-        }
-    }
-
-    fn step_text(&self, step: &str) -> String {
-        match self.kind {
-            Some(kind) => step.replace("test", kind.app_name()),
-            None => step.to_string(),
         }
     }
 
@@ -162,7 +131,7 @@ impl App for GameInstallerApp {
 
         match self.page {
             Page::AlreadyInstalled => {
-                let y = self.draw_paragraph(r, content.x, content.y, content.w, &self.text(lang, &s::ALREADY_INSTALLED_MSG), BLACK);
+                let y = self.draw_paragraph(r, content.x, content.y, content.w, t(lang, s::ALREADY_INSTALLED_MSG), BLACK);
                 self.draw_paragraph(r, content.x, y + 8.0, content.w, t(lang, s::CLICK_FINISH_TO_CLOSE), GRAY);
 
                 // 이미 설치돼 있으므로 InstallComplete 를 또 보내지 않는다(보내면
@@ -172,7 +141,7 @@ impl App for GameInstallerApp {
                 }
             }
             Page::Welcome => {
-                let y = self.draw_paragraph(r, content.x, content.y, content.w, &self.text(lang, &s::WELCOME_MSG), BLACK);
+                let y = self.draw_paragraph(r, content.x, content.y, content.w, t(lang, s::WELCOME_MSG), BLACK);
                 self.draw_paragraph(r, content.x, y + 8.0, content.w, t(lang, s::CLICK_INSTALL_OR_CANCEL), GRAY);
 
                 match self.draw_nav_row(r, card, win, t(lang, s::INSTALL), true, lang) {
@@ -189,14 +158,14 @@ impl App for GameInstallerApp {
             Page::Installing => {
                 let done = self.progress >= 1.0;
                 let steps = status_steps(lang);
-                let status = if done { t(lang, s::DONE).to_string() } else { self.step_text(steps[((self.progress * steps.len() as f32) as usize).min(steps.len() - 1)]) };
-                let y = self.draw_paragraph(r, content.x, content.y, content.w, &self.text(lang, &s::INSTALLING_MSG), BLACK);
+                let status = if done { t(lang, s::DONE).to_string() } else { steps[((self.progress * steps.len() as f32) as usize).min(steps.len() - 1)].to_string() };
+                let y = self.draw_paragraph(r, content.x, content.y, content.w, t(lang, s::INSTALLING_MSG), BLACK);
                 let status_y = y + 10.0;
                 r.text_clipped(content.x, status_y, &status, 0.8, GRAY, content.w);
 
                 if !done {
                     self.elapsed += win.dt;
-                    let t_frac = (self.elapsed / if self.quick { QUICK_DURATION } else { INSTALL_DURATION }).min(1.0);
+                    let t_frac = (self.elapsed / INSTALL_DURATION).min(1.0);
                     self.progress = self.load_curve.sample(t_frac);
                 } else {
                     if !self.sent_complete {
@@ -204,14 +173,10 @@ impl App for GameInstallerApp {
                         // 계속 열려있다가(window_manager.rs 가 닫지 않는다) Finish
                         // 버튼을 눌러야 닫힌다.
                         self.sent_complete = true;
-                        result = AppAction::InstallComplete(self.kind);
+                        result = AppAction::InstallComplete;
                     }
                     self.finish_hold += win.dt;
                     if self.finish_hold >= FINISH_HOLD {
-                        // 설치 완료는 진행바가 찼던 앞 프레임에 이미 보냈으니 여기서 닫아도 된다.
-                        if self.quick {
-                            return AppAction::Close;
-                        }
                         self.page = Page::Finish;
                     }
                 }
@@ -235,11 +200,7 @@ impl App for GameInstallerApp {
                 // 설치 중엔 버튼 없음 — 취소도 못 하게 막는다.
             }
             Page::Finish => {
-                let y = self.draw_paragraph(r, content.x, content.y, content.w, &self.text(lang, &s::FINISH_MSG), BLACK);
-                // 실제로 게임 파일이 써진 위치(gamefiles.rs) — 플레이어가 탐색기로 찾아가 볼 수 있다.
-                let folder = self.kind.map_or(GAME_FOLDER_NAME, MiniKind::app_name);
-                let location = format!("{} %APPDATA%\\{}", t(lang, s::INSTALLED_TO), folder);
-                let y = self.draw_paragraph(r, content.x, y + 6.0, content.w, &location, GRAY);
+                let y = self.draw_paragraph(r, content.x, content.y, content.w, t(lang, s::FINISH_MSG), BLACK);
                 self.draw_paragraph(r, content.x, y + 8.0, content.w, t(lang, s::CLICK_FINISH_TO_CLOSE), GRAY);
 
                 if let NavClick::Next = self.draw_nav_row(r, card, win, t(lang, s::FINISH), false, lang) {

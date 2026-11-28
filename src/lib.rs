@@ -8,7 +8,7 @@
 
 pub mod apps;
 // director/director_panel(연출·영상 제작용 별개 실행 파일 두 개) 끼리만 쓰는
-// 작은 파일 기반 통신 — 실제 게임(crackhead.exe)은 이 모듈을 참조하지 않는다.
+// 작은 파일 기반 통신 — 실제 게임(BlackOut.exe)은 이 모듈을 참조하지 않는다.
 pub mod director_ipc;
 pub mod foundation;
 pub mod gamefiles;

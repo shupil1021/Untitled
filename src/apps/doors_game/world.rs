@@ -6,9 +6,10 @@ use super::super::game3d::boxes::solid;
 
 use super::super::game3d::player::aim_score;
 
-const FLOOR_COLOR: [f32; 4] = [0.28, 0.26, 0.24, 1.0];
-const CEILING_COLOR: [f32; 4] = [0.33, 0.33, 0.32, 1.0];
-const WALL_COLOR: [f32; 4] = [0.45, 0.43, 0.4, 1.0];
+// 무채색 방 — 바닥은 어둡게, 벽은 중간, 천장은 그 사이(예전 방 모델의 회색 톤과 같다).
+const FLOOR_COLOR: [f32; 4] = [0.22, 0.22, 0.22, 1.0];
+const CEILING_COLOR: [f32; 4] = [0.42, 0.42, 0.42, 1.0];
+const WALL_COLOR: [f32; 4] = [0.6, 0.6, 0.6, 1.0];
 
 // 방 — 문은 앞쪽(-Z) 벽 가운데. 플레이어는 뒤쪽(+Z)에서 문을 바라보고 시작한다
 // (yaw=0 이면 정면이 -Z, mesh3d.rs::Camera::forward_flat 참고).
@@ -16,7 +17,7 @@ const ROOM_MIN_X: f32 = -3.0;
 const ROOM_MAX_X: f32 = 3.0;
 const ROOM_MIN_Z: f32 = -3.5; // 문이 있는 벽
 const ROOM_MAX_Z: f32 = 2.5;
-const ROOM_HEIGHT: f32 = 2.85; // 방 모델(assets/models/room.obj)의 높이
+const ROOM_HEIGHT: f32 = 2.85; // 방의 높이(m)
 const WALL_THICK: f32 = 0.15;
 pub const SPAWN: [f32; 3] = [0.0, 0.0, 1.2];
 
@@ -26,7 +27,7 @@ const DOOR_MIN_X: f32 = -DOOR_WIDTH / 2.0;
 const DOOR_HALF_H: f32 = 1.165;
 const DOOR_HALF_T: f32 = 0.0625;
 const DOOR_COLOR: [f32; 4] = [0.35, 0.24, 0.16, 1.0];
-// 손잡이 — 문 모델(door.obj)의 문고리 자리: 문의 오른쪽 가장자리 근처, 방 안쪽(+Z) 면에서 튀어나온 곳.
+// 손잡이 — 문 모델(gray/door.obj)의 문고리 자리: 문의 오른쪽 가장자리 근처, 방 안쪽(+Z) 면에서 튀어나온 곳.
 pub const HANDLE_POS: [f32; 3] = [0.707, 1.19, -3.26];
 // 문이 열린 뒤 밖으로 나갈 때 조준하는 자리(문간 가운데).
 pub const EXIT_POS: [f32; 3] = [0.0, DOOR_HALF_H, ROOM_MIN_Z + 0.2];
@@ -45,9 +46,12 @@ pub struct Prop {
     pub mesh: bool,
 }
 
+// 책상(과 위의 편지)의 z — 안쪽 벽면(ROOM_MAX_Z - WALL_THICK = 2.35)에서 6cm 쯤 띄운다.
+const DESK_Z: f32 = 1.93;
+
 // 벽 쪽에 붙여서 스폰↔문 사이 통로는 비워둔다.
 pub const PROPS: [Prop; 4] = [
-    Prop { name: "Desk", center: [-1.2, 0.4, 1.99], half: [0.7, 0.4, 0.36], color: [0.38, 0.28, 0.18, 1.0], text: "낡은 책상이다. 서랍은 텅 비어 있다.", mesh: true },
+    Prop { name: "Desk", center: [-1.2, 0.4, DESK_Z], half: [0.7, 0.4, 0.36], color: [0.38, 0.28, 0.18, 1.0], text: "낡은 책상이다. 서랍은 텅 비어 있다.", mesh: true },
     // 상자는 비스듬히 놓여 있다 — 충돌은 비스듬한 상자를 감싸는 축정렬 상자, 그림은 room_visible 이 그린다.
     Prop { name: "Crate", center: [-1.9, 0.3, -0.74], half: [0.42, 0.3, 0.42], color: [0.45, 0.35, 0.2, 1.0], text: "먼지 쌓인 나무 상자다. 뚜껑이 못으로 박혀 있다.", mesh: true },
     Prop { name: "Shelf", center: [2.62, 0.925, -1.4], half: [0.23, 0.925, 0.62], color: [0.3, 0.25, 0.2, 1.0], text: "빈 선반이다. 먼지 자국만 남아 있다.", mesh: true },
@@ -59,15 +63,19 @@ pub const PROPS: [Prop; 4] = [
 pub const MAILBOX_CENTER: [f32; 3] = [-2.6, 0.6, -2.2];
 const MAILBOX_HALF: [f32; 3] = [0.25, 0.6, 0.2];
 const MAILBOX_COLOR: [f32; 4] = [0.3, 0.35, 0.5, 1.0];
-// 가구 모델을 놓는 자리(모델의 바닥 중심) — furniture.rs. 책상은 안쪽(+Z) 벽에 붙어 앞면(서랍, 닫혀 있다)이 문 쪽을 본다.
-pub const DESK_ORIGIN: [f32; 3] = [-1.2, 0.0, 1.99];
+// 가구 모델을 놓는 자리(모델의 바닥 중심) — furniture.rs. 책상은 안쪽(+Z) 벽 앞에 놓여 앞면(서랍, 닫혀 있다)이 문 쪽을 본다.
+pub const DESK_ORIGIN: [f32; 3] = [-1.2, 0.0, DESK_Z];
 pub const DRESSER_ORIGIN: [f32; 3] = [2.62, 0.0, -1.4];
 pub const MAILBOX_ORIGIN: [f32; 3] = [MAILBOX_CENTER[0], 0.0, MAILBOX_CENTER[2]];
+// 의자/침대/나무 상자 모델이 서는 자리(바닥 가운데).
+pub const CHAIR_ORIGIN: [f32; 3] = [CHAIR_CENTER[0], 0.0, CHAIR_CENTER[2]];
+pub const BED_ORIGIN: [f32; 3] = [1.85, 0.0, 1.85];
+pub const CRATE_ORIGIN: [f32; 3] = [-1.9, 0.0, -0.74];
 // 책상 앞의 의자 — 책상 쪽(+Z)을 보고 앉는다. 충돌 상자(CHAIR_*)와 그림(room_visible)이 같은 자리.
 const CHAIR_CENTER: [f32; 3] = [-1.2, 0.45, 1.15];
 const CHAIR_HALF: [f32; 3] = [0.24, 0.45, 0.24];
 // 부탁을 수락하면 책상 위에 나타나는 편지(작고 납작한 흰 상자).
-pub const LETTER_CENTER: [f32; 3] = [-1.2, 0.81, 1.99];
+pub const LETTER_CENTER: [f32; 3] = [-1.2, 0.81, DESK_Z];
 const LETTER_HALF: [f32; 3] = [0.12, 0.01, 0.09];
 const LETTER_COLOR: [f32; 4] = [0.92, 0.9, 0.78, 1.0];
 
@@ -130,6 +138,13 @@ pub fn room_hidden_shell(lift: f32) -> Vec<Box3D> {
     boxes
 }
 
+// 방 껍데기(바닥/천장/벽/문 위 상인방)를 눈에 보이게 그리는 상자들 — 정육면체(상자)로 만든 방이다. 문은 모델이 그리므로 뺀다.
+pub fn room_walls_visible() -> Vec<Box3D> {
+    let mut boxes = room_hidden_shell(0.0);
+    boxes.pop(); // 맨 끝이 문 상자
+    boxes
+}
+
 // 방 안에 눈에 보이게 그리는 상자들 — 문이 열렸을 때 문 뒤의 빛과, 상자로 남은 소품(Crate/Trash).
 pub fn room_visible(lift: f32) -> Vec<Box3D> {
     let open = lift > 0.05;
@@ -141,33 +156,7 @@ pub fn room_visible(lift: f32) -> Vec<Box3D> {
     for p in PROPS.iter().filter(|p| !p.mesh) {
         boxes.push(solid(p.center, p.half, p.color, false));
     }
-    boxes.extend(decor_boxes());
     boxes
-}
-
-// 모델이 없는 가구(침대, 의자, 비스듬한 상자)를 상자 몇 개로 그린다 — 충돌은 invisible_colliders 가 따로 한다.
-fn decor_boxes() -> Vec<Box3D> {
-    let wood = [0.33, 0.24, 0.16, 1.0];
-    let blanket = [0.32, 0.36, 0.5, 1.0];
-    let pillow = [0.85, 0.84, 0.8, 1.0];
-    let mut v = vec![
-        solid([1.85, 0.17, 1.85], [0.95, 0.17, 0.5], wood, false),    // 침대 틀
-        solid([1.85, 0.44, 1.85], [0.92, 0.1, 0.47], blanket, false), // 매트리스+이불
-        solid([2.5, 0.58, 1.85], [0.27, 0.06, 0.36], pillow, false),  // 베개(동쪽 벽 쪽)
-    ];
-    // 의자: 앉는 판, 등받이(책상 반대쪽), 다리 네 개.
-    let [cx, _, cz] = CHAIR_CENTER;
-    v.push(solid([cx, 0.45, cz], [0.22, 0.025, 0.22], wood, false));
-    v.push(solid([cx, 0.75, cz - 0.2], [0.22, 0.3, 0.02], wood, false));
-    for (dx, dz) in [(-0.19, -0.19), (0.19, -0.19), (-0.19, 0.19), (0.19, 0.19)] {
-        v.push(solid([cx + dx, 0.2, cz + dz], [0.02, 0.2, 0.02], wood, false));
-    }
-    // 비스듬히 놓인 나무 상자.
-    let bx = &PROPS[1];
-    let mut b = solid(bx.center, [0.3, 0.3, 0.3], bx.color, false);
-    b.yaw = 0.6;
-    v.push(b);
-    v
 }
 
 // 방 전체(충돌 확인/테스트용) — 숨은 껍데기와 보이는 상자를 합친다.

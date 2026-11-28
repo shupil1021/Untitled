@@ -138,15 +138,6 @@ pub mod mail {
         ja: "あのゲームのクラック版、手に入れたよ。\nセットアップを実行してインストールすればいい。\n\nでも、ちょっと変なゲームなんだよね。\nやってみたら感想を教えて。",
     };
 
-    // 두 번째 메일 — 깨진 이름의 발신자가 꽃을 구할 수 있는 곳을 안다고 한다.
-    pub const FLOWER_MAIL_SUBJECT: S =
-        S { en: "I know where you can get a flower", ko: "내가 꽃을 구할 수 있는 곳을 알고 있어", ja: "花を手に入れられる場所を知っている" };
-    pub const FLOWER_MAIL_BODY: S = S {
-        en: "I know where you can get a flower.\nI just sent it over. Run it when it arrives.",
-        ko: "내가 꽃을 구할 수 있는 곳을 알고 있어.\n방금 보냈어. 받으면 실행해 봐.",
-        ja: "花を手に入れられる場所を知っている。\nたった今送ったよ。届いたら起動してみて。",
-    };
-
     // 문(도어즈)의 편지 — 방에서 주운 편지와 같은 내용이 메일로 온다(시트 오른쪽 표).
     pub const LETTER_MAIL_SUBJECT: S = S { en: "A letter", ko: "편지", ja: "手紙" };
     pub const LETTER_MAIL_BODY: S = S {
@@ -154,30 +145,6 @@ pub mod mail {
         ko: "부탁을 들어줘서 고마워.\n나는 이 방 밖으로 나갈 수 없어.\n대신 꽃이 있는 곳을 알아볼게.\n조금만 기다려 줘.",
         ja: "頼みを聞いてくれてありがとう。\n私はこの部屋から出られない。\nかわりに花のある場所を調べてみる。\nもう少しだけ待っていて。",
     };
-
-    // 세 번째 메일 — 씨앗을 심은 뒤 오는 힌트(시트의 "메일 가이딩").
-    pub const HINT_MAIL_SUBJECT: S = S { en: "hmm...", ko: "음...", ja: "うーん..." };
-    pub const HINT_MAIL_BODY: S = S {
-        en: "Hmm... maybe I could turn the clock on the desktop forward, physically?\nYour PC's own clock works, or click the clock here and open Date and Time.\nThe flower only blooms exactly one year (365 days) after planting. Overshoot and you'll have to wind it back.
-Once it blooms, set the clock back. The flower will stay.",
-        ko: "음... 바탕화면에서 물리적으로 시간을 돌려도 괜찮지 않을까?\n진짜 PC 시계를 돌려도 되고, 여기 시계를 눌러서 '날짜 및 시간'을 열어도 돼.\n꽃은 심은 지 딱 1년(365일)이 되는 날에만 피어. 지나치면 다시 되돌려야 해.
-핀 뒤에는 시계를 원래대로 돌려놔. 꽃은 그대로 남아 있을 테니까.",
-        ja: "うーん... デスクトップの時計を、物理的に進めてみてもいいんじゃないかな?\n本物のPCの時計でも、ここの時計を押して「日付と時刻」を開いてもいいよ。\n花は植えてちょうど1年(365日)の日にだけ咲くよ。いきすぎたら戻してね。
-咲いたら時計を元に戻してね。花はそのまま残るから。",
-    };
-
-    // 네 번째 메일 — 꽃을 보낸 뒤 꽃 사진이 첨부돼 온다.
-    pub const PHOTO_MAIL_SUBJECT: S = S { en: "Delivered", ko: "배송 완료", ja: "配送完了" };
-    pub const PHOTO_MAIL_BODY: S = S {
-        en: "I got the flower. Now go back to your game.",
-        ko: "꽃을 받았어. 이제 그쪽 게임으로 돌아가.",
-        ja: "花を受け取ったよ。さあ、そっちのゲームに戻って。",
-    };
-
-    // 미니게임 보내는 사람(시트의 "메일 가이딩" 발신자) — 이름이 언어별로 다르다.
-    pub const FROM_EYE: S = S { en: "Blinky", ko: "깜빡이", ja: "まばたき" };
-    pub const FROM_BRAIN: S = S { en: "Detour", ko: "우회로", ja: "うかいろ" };
-    pub const FROM_FINGER: S = S { en: "Knight", ko: "기사", ja: "騎士" };
 
     // 2층 정글에 처음 나왔을 때(MAIN B-1).
     pub const OUTSIDE_MAIL_SUBJECT: S = S { en: "Outside?", ko: "밖이라고?", ja: "外だって?" };
@@ -194,53 +161,6 @@ Once it blooms, set the clock back. The flower will stay.",
         ko: "보는 것 하나, 생각하는 것 하나, 붙잡는 것 하나. 순서는 네 마음대로.",
         ja: "見るもの一つ、考えるもの一つ、つかむもの一つ。順番は好きにしていい。",
     };
-
-    // 눈의 방 — 탄막 게임(SHY_EYE).
-    pub const EYE_TASK_SUBJECT: S = S { en: "Dodge the eyes", ko: "눈을 피해", ja: "目を避けて" };
-    pub const EYE_TASK_BODY: S = S {
-        en: "Just hold out for 30 seconds. When it's over, put the reward in the mailbox.",
-        ko: "30초만 버텨. 끝나면 보상을 우체통에 넣어.",
-        ja: "30秒だけ耐えて。終わったら、報酬をポストに入れて。",
-    };
-    pub const EYE_REWARD_SUBJECT: S = S { en: "You didn't blink", ko: "안 깜빡였네", ja: "まばたきしなかったね" };
-    pub const EYE_REWARD_BODY: S = S {
-        en: "That eye is yours now. Go back to the game you came from.",
-        ko: "그 눈은 이제 네 것이야. 원래 있던 게임으로 돌아가.",
-        ja: "その目はもうきみのものだ。もといたゲームに戻って。",
-    };
-
-    // 금고의 방 — 레이싱 게임(BRAIN_DRIVE). 완주하면 거대한 금고 절반을 프린터 우편함으로 보낸다.
-    pub const BRAIN_TASK_SUBJECT: S = S { en: "The road home", ko: "집으로 가는 길", ja: "家へ帰る道" };
-    pub const BRAIN_TASK_BODY: S = S {
-        en: "Be the first one home. If you win, the other half of the vault is waiting at the end of the road.",
-        ko: "가장 먼저 집에 도착해. 이기면 길 끝에서 금고의 나머지 절반이 기다리고 있어.",
-        ja: "一番に家に着いて。勝てば、道の果てで金庫のもう半分が待っている。",
-    };
-    pub const BRAIN_REWARD_SUBJECT: S = S { en: "Half, delivered", ko: "반쪽 배송", ja: "半分の配送" };
-    pub const BRAIN_REWARD_BODY: S = S {
-        en: "I sent the other half. Fit it to the vault on your side.",
-        ko: "나머지 절반을 보냈어. 네 쪽 금고와 맞춰 봐.",
-        ja: "残りの半分を送ったよ。そっちの金庫と合わせてみて。",
-    };
-
-    // 화장실 — 포장 리듬 게임(PACK). 기사가 잃어버린 칼(=변기 손잡이)을 찾아 달라고 한다.
-    pub const FINGER_TASK_SUBJECT: S = S { en: "The lost sword", ko: "잃어버린 칼", ja: "なくした剣" };
-    pub const FINGER_TASK_BODY: S = S {
-        en: "At the end of this game lies my sword. Find it for me.",
-        ko: "이 게임의 끝에 나의 칼이 있소. 찾아주시오.",
-        ja: "このゲームの果てに、わが剣がある。見つけてくれ。",
-    };
-    pub const FINGER_REWARD_SUBJECT: S = S { en: "Today's pay", ko: "오늘의 급여", ja: "今日の給料" };
-    pub const FINGER_REWARD_BODY: S = S {
-        en: "This hand has nothing left to do. Please take it on your side.",
-        ko: "이 손은 이제 할 일이 없어. 그쪽에서 받아 줘.",
-        ja: "この手はもうやることがない。そっちで受け取って。",
-    };
-
-    // 처음 실패한 뒤 한 번 오는 힌트 메일 — 본문은 미니게임 창의 힌트와 같다.
-    pub const EYE_HINT_MAIL_SUBJECT: S = S { en: "A tip", ko: "한 가지 조언", ja: "ひとつ助言" };
-    pub const BRAIN_HINT_MAIL_SUBJECT: S = S { en: "A tip for the road", ko: "길 위의 조언", ja: "道の助言" };
-    pub const FINGER_HINT_MAIL_SUBJECT: S = S { en: "A word of advice", ko: "조언 한마디", ja: "ひとこと助言" };
 
     // Mr. POTATO CHIP 을 받았을 때(MAIN C-2).
     // 2층 엔딩 카드와 함께 오는 메일 — 아래층은 아직 준비 중이라는 안내.
@@ -312,6 +232,11 @@ pub mod lobby {
     pub const QUIT: S = S { en: "Quit", ko: "종료", ja: "終了" };
     pub const CONFIRM_QUIT: S =
         S { en: "Really quit BlackOut?", ko: "정말 BlackOut을 종료하시겠습니까?", ja: "本当にBlackOutを終了しますか?" };
+    pub const CONFIRM_NEW_START: S = S {
+        en: "Really start over? Your saved progress will be erased.",
+        ko: "정말 새로 시작하시겠습니까? 이어하던 진행이 지워져요.",
+        ja: "はじめからにしますか? ほぞんした しんこうは きえます。",
+    };
 }
 
 // scenes/desktop.rs — 바탕화면/시작 메뉴/작업표시줄/시스템 메시지 패널.
@@ -331,35 +256,9 @@ pub mod desktop {
     pub const DATE_TIME: S = S { en: "Date and Time", ko: "날짜 및 시간", ja: "日付と時刻" };
     pub const DOWNLOAD_OPEN_TO_INSTALL: S = S { en: "Double-click it to install.", ko: "더블클릭해서 설치하세요.", ja: "ダブルクリックでインストール。" };
     pub const DOWNLOAD_COMPLETE: S = S { en: "Download Complete", ko: "다운로드 완료", ja: "ダウンロード完了" };
-    // 저장에 실패했을 때의 알림(save.rs) — 보통은 폴더 쓰기 권한 문제다.
-    // PC 시계가 크게 바뀐 걸 알아챘을 때의 안내(서브 게임의 "시간이 1년은 필요하다").
-    pub const CLOCK_NOTICE: S = S { en: "System Clock", ko: "시스템 시계", ja: "システム時計" };
-    pub const CLOCK_AHEAD_LINE1: S = S { en: "The clock moved far ahead.", ko: "시계가 많이 앞으로 갔어요.", ja: "時計が大きく進みました。" };
-    pub const CLOCK_AHEAD_LINE2: S = S { en: "Check the flower in test2.", ko: "test2에서 꽃을 확인해 보세요.", ja: "test2で花を確認して。" };
-    pub const CLOCK_BACK_LINE1: S = S { en: "The flower has bloomed.", ko: "꽃이 피었어요.", ja: "花が咲きました。" };
-    pub const CLOCK_BACK_LINE2: S = S { en: "You can set the clock back.", ko: "시계를 원래대로 돌려도 돼요.", ja: "時計を元に戻して大丈夫。" };
     pub const SAVE_FAILED: S = S { en: "Save Failed", ko: "저장 실패", ja: "保存失敗" };
     pub const SAVE_FAILED_LINE1: S = S { en: "Couldn't save your progress.", ko: "진행을 저장하지 못했어요.", ja: "進行を保存できません。" };
     pub const SAVE_FAILED_LINE2: S = S { en: "Check the folder permissions.", ko: "폴더 쓰기 권한을 확인하세요.", ja: "書き込み権限を確認して。" };
-}
-
-// apps/datetime.rs — 날짜 및 시간 조정 창(시계를 눌러서 연다). 서브 게임의 "시간이 1년은 필요하다"를 PC 시계를
-// 건드리지 않고도 풀 수 있는 가상 시계다.
-pub mod datetime {
-    use super::S;
-    pub const TITLE: S = S { en: "Adjust Date and Time", ko: "날짜 및 시간 조정", ja: "日付と時刻の調整" };
-    pub const GAME_CLOCK: S = S { en: "Game clock", ko: "게임 시계", ja: "ゲーム時計" };
-    pub const PC_CLOCK: S = S { en: "PC clock", ko: "PC 시계", ja: "PCの時計" };
-    pub const OFFSET_DAYS: S = S { en: "Offset: {n} days", ko: "차이: {n}일", ja: "差: {n}日" };
-    pub const RESET: S = S { en: "Reset", ko: "되돌리기", ja: "リセット" };
-    pub const NOTE: S = S {
-        en: "The flower in test2 blooms exactly one year (365 days) after planting.",
-        ko: "test2의 꽃은 심은 지 딱 1년(365일) 뒤에 펴요.",
-        ja: "test2の花は植えてちょうど1年(365日)後に咲きます。",
-    };
-    pub const BROKEN_BUTTON: S = S { en: "This button is broken.", ko: "이 버튼은 고장 났어요.", ja: "このボタンはこわれています。" };
-    // 바탕화면 시계 팝업의 버튼.
-    pub const ADJUST_BUTTON: S = S { en: "Adjust date/time...", ko: "날짜/시간 조정...", ja: "日付/時刻の調整..." };
 }
 
 // apps/settings.rs — 설정 창.
@@ -434,100 +333,6 @@ pub mod credits {
 pub mod image_viewer {
     use super::S;
     pub const IMAGE_FILE: S = S { en: "Image file", ko: "이미지 파일", ja: "画像ファイル" };
-}
-
-// apps/minigame — 눈/뇌/손가락의 방에서 받는 2D 미니게임(SHY_EYE / BRAIN_DRIVE / PACK).
-pub mod minigame {
-    use super::S;
-
-    pub const START: S = S { en: "START", ko: "START", ja: "START" };
-    pub const RETRY: S = S { en: "RETRY", ko: "RETRY", ja: "RETRY" };
-    pub const CLEAR: S = S { en: "CLEAR!", ko: "CLEAR!", ja: "CLEAR!" };
-    pub const FAILED: S = S { en: "FAILED", ko: "FAILED", ja: "FAILED" };
-    pub const LIVES: S = S { en: "LIVES", ko: "생명", ja: "ライフ" };
-    pub const TIME: S = S { en: "TIME", ko: "시간", ja: "時間" };
-    pub const DISTANCE: S = S { en: "DIST", ko: "거리", ja: "距離" };
-    pub const CRASHES: S = S { en: "CRASH", ko: "충돌", ja: "衝突" };
-    pub const PRACTICE: S = S { en: "PRACTICE", ko: "연습", ja: "練習" };
-    pub const BOXES: S = S { en: "BOX", ko: "상자", ja: "箱" };
-    pub const PACK_BUTTON: S = S { en: "PACK!", ko: "포장!", ja: "梱包!" };
-    pub const READY: S = S { en: "Practice done. Press START (or Space).", ko: "연습 끝. START(또는 Space)를 눌러 시작.", ja: "練習終了。START(またはSpace)で開始。" };
-
-    pub const EYE_INTRO: [S; 3] = [
-        S { en: "WASD / arrow keys: move", ko: "WASD / 방향키로 이동", ja: "WASD / 矢印キーで移動" },
-        S { en: "3 lives. Survive 30 seconds.", ko: "생명 3개. 30초 동안 살아남아라.", ja: "ライフ3。30秒間生き残れ。" },
-        S { en: "No attacks. Just dodge.", ko: "공격은 없다. 피하기만 하면 된다.", ja: "攻撃はない。よけるだけ。" },
-    ];
-    pub const DRIVE_INTRO: [S; 3] = [
-        S { en: "A / D (or arrows): change lane   S / Down: brake", ko: "A·D(또는 ←→): 차선 변경   S·↓: 브레이크", ja: "A·D(または←→): 車線変更   S·↓: ブレーキ" },
-        S { en: "Auto-run. Reach 1,000 m within 60 seconds.", ko: "자동으로 달린다. 60초 안에 1,000m에 닿아라.", ja: "自動で走る。60秒以内に1,000mへ。" },
-        S { en: "A crash stops you for 2s. 3 crashes: fail.", ko: "부딪히면 2초 멈춘다. 3번 부딪히면 실패.", ja: "ぶつかると2秒止まる。3回ぶつかると失敗。" },
-    ];
-    pub const PACK_INTRO: [S; 3] = [
-        S { en: "Space or the button as the box crosses the line", ko: "상자가 판정선을 지날 때 Space 또는 버튼", ja: "箱が判定線を通る時にSpaceまたはボタン" },
-        S { en: "3 practice boxes, then 12 for real.", ko: "연습 3번, 그다음 본 작업 12개.", ja: "練習3回、そのあと本番12個。" },
-        S { en: "8 or more passes.", ko: "8개 이상 맞추면 합격.", ja: "8個以上成功で合格。" },
-    ];
-
-    pub const EYE_HINT: S = S {
-        en: "Don't run far. Slip into the nearest gap. You're briefly invincible right after a hit.",
-        ko: "멀리 뛰지 말고 가까운 틈으로 움직여. 맞은 직후에는 잠깐 무적이야.",
-        ja: "遠くへ走らないで。近くの隙間へ動いて。当たった直後は少しの間無敵だよ。",
-    };
-    pub const DRIVE_HINT: S = S {
-        en: "If the road ahead is blocked, move to the next lane. Holding the brake too long makes you arrive late.",
-        ko: "앞이 막히면 옆 차선으로 가. 브레이크를 오래 누르면 도착이 늦어져.",
-        ja: "前がふさがっていたら隣の車線へ。ブレーキを長く踏むと到着が遅れるよ。",
-    };
-    pub const PACK_HINT: S = S {
-        en: "Press once when the circle and the line overlap. You can even turn the sound off and just watch the line.",
-        ko: "원과 판정선이 겹칠 때 한 번 눌러. 소리를 끄고 선만 봐도 돼.",
-        ja: "円と判定線が重なる時に一度押して。音を消して線だけ見てもいいよ。",
-    };
-
-    pub const REWARD_OPEN: S = S { en: "Open the reward box.", ko: "보상 상자를 열어 보자.", ja: "報酬の箱を開けてみよう。" };
-    pub const REWARD_MAIL: S = S { en: "Put it in the mailbox.", ko: "우체통에 넣자.", ja: "ポストに入れよう。" };
-    pub const REWARD_SENT: S = S {
-        en: "Sent. Close this window and go back to the game.",
-        ko: "보냈다. 이 창을 닫고 원래 게임으로 돌아가자.",
-        ja: "送った。このウィンドウを閉じて元のゲームに戻ろう。",
-    };
-    pub const ITEM_EYE: S = S { en: "Bloodshot eye", ko: "충혈된 눈", ja: "充血した目" };
-    pub const ITEM_BRAIN: S = S { en: "Half a vault", ko: "금고 절반", ja: "金庫の半分" };
-    pub const ITEM_FINGER: S = S { en: "Toilet handle", ko: "변기 손잡이", ja: "便器のハンドル" };
-    pub const GOT_ITEM: S = S { en: "You got:", ko: "얻었다:", ja: "手に入れた:" };
-
-    // 엔딩 안내(ending.rs) — 레이싱: 트랙 탈출 → 금고 절반 → 프린터 우편함 / 리듬: 주체 처치 → 손잡이 → 호수.
-    pub const EXIT_OPEN: S = S {
-        en: "The exit off the track is open. Head outside.",
-        ko: "트랙 밖으로 나가는 출구가 열렸다. 밖으로 나가 보자.",
-        ja: "トラックの外へ出る出口が開いた。外へ出てみよう。",
-    };
-    pub const VAULT_HUGE: S = S {
-        en: "Half a vault, as big as a mountain. Take a look.",
-        ko: "산만큼 거대한 금고의 절반이다. 조사해 보자.",
-        ja: "山ほど巨大な金庫の半分だ。調べてみよう。",
-    };
-    pub const PRINTER_SEND: S = S {
-        en: "A printer-shaped mailbox. Put the half inside.",
-        ko: "프린터처럼 생긴 우편함이다. 금고 절반을 넣어 보자.",
-        ja: "プリンターのような郵便受けだ。金庫の半分を入れてみよう。",
-    };
-    pub const KILL_PROMPT: S = S {
-        en: "Keep clicking the game's subject until it falls.",
-        ko: "게임의 주체가 쓰러질 때까지 계속 클릭하자.",
-        ja: "ゲームの主が倒れるまでクリックし続けよう。",
-    };
-    pub const ROCK_PROMPT: S = S {
-        en: "A toilet handle is stuck in the rock like a legendary sword.",
-        ko: "바위에 변기 손잡이가 전설의 검처럼 꽂혀 있다.",
-        ja: "岩に便器のハンドルが伝説の剣のように刺さっている。",
-    };
-    pub const LAKE_PROMPT: S = S {
-        en: "Put the handle into the lake beside it.",
-        ko: "옆의 호수에 손잡이를 넣어 보자.",
-        ja: "隣の湖にハンドルを入れてみよう。",
-    };
 }
 
 #[cfg(test)]

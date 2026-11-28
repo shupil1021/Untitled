@@ -14,7 +14,7 @@ use crate::render::mesh3d::{Box3D, MeshObject};
 use super::floor2;
 use super::rooms::{self, Spot};
 use super::furniture::{jungle_meshes, room_meshes};
-use super::world::{aimed_target, build_room, invisible_colliders, letter_box, room_visible, Target, EXIT_POS, HANDLE_POS};
+use super::world::{aimed_target, build_room, invisible_colliders, letter_box, room_visible, room_walls_visible, Target, EXIT_POS, HANDLE_POS};
 use super::{Aim, DoorsGameApp, ROOM_CLEAR};
 
 pub(super) struct Scene {
@@ -51,7 +51,8 @@ impl DoorsGameApp {
             MainPlace::StartRoom => {
                 let mut collide = build_room(self.door_lift);
                 collide.extend(invisible_colliders());
-                let mut shown = room_visible(self.door_lift);
+                let mut shown = room_walls_visible();
+                shown.extend(room_visible(self.door_lift));
                 if p.quest_accepted && !p.has_letter {
                     collide.push(letter_box());
                     shown.push(letter_box());

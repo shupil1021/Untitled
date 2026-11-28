@@ -464,18 +464,18 @@ pub fn icon_of(node: &FileNode) -> IconType {
         FileKind::Mail { .. } => IconType::Mail,
         FileKind::Explorer => IconType::Computer,
         FileKind::Img(_) => IconType::Img,
-        FileKind::Game | FileKind::SubGame | FileKind::MiniGame(_) => IconType::Exe,
-        FileKind::GameSetup | FileKind::MiniSetup(_) => IconType::Setup,
+        FileKind::Game => IconType::Exe,
+        FileKind::GameSetup => IconType::Setup,
         FileKind::Sound(_) => IconType::Sound,
         FileKind::Deleted => IconType::Folder, // 그 무엇에서도 더는 참조 안 되니 실제로 그려질 일이 없다
     }
 }
 
 // s 크기의 파일 아이콘을 텍스처로 그린다 (Windows 98 아이콘 팩에서 뽑아온 PNG).
-// Computer 는 원래 직접 그리는 벡터 도형이었는데(draw_scale/draw_wifi 처럼 이
+// Computer 는 원래 직접 그리는 벡터 도형이었는데(draw_wifi 처럼 이
 // 파일에 이미 있는 벡터 아이콘들과 같은 요령), 사용자가 준 Windows 98 아이콘 팩
 // 안에 이미 "컴퓨터 + 탐색기 창" 느낌의 정확히 맞는 아이콘(`computer_explorer`,
-// 32x32)이 있어서 그걸 그대로 `assets/icon_computer.png` 로 가져와 다른 파일
+// 32x32)이 있어서 그걸 그대로 `assets/icons/computer.png` 로 가져와 다른 파일
 // 아이콘들과 같은 텍스처 방식으로 바꿨다.
 pub fn draw_icon(r: &mut Renderer, assets: &Assets, icon: &IconType, x: f32, y: f32, s: f32) {
     let tex = match icon {
@@ -515,19 +515,6 @@ pub fn draw_drag_ghost(r: &mut Renderer, assets: &Assets, icon: &IconType, label
     let label_y = y + s + 2.0;
     r.rect(x + s / 2.0 - tw / 2.0 - 3.0, label_y, tw + 6.0, 16.0, [0.95, 0.95, 0.97, 0.7]);
     r.text_clipped(x + s / 2.0 - tw / 2.0, label_y + 2.0, label, 0.75, [0.25, 0.25, 0.25, 0.7], tw);
-}
-
-// 저울(balance scale) — 작업표시줄 시작 버튼용. s 크기, color 색.
-pub fn draw_scale(r: &mut Renderer, x: f32, y: f32, s: f32, color: Color) {
-    let cx = x + s * 0.5;
-    r.rect(x + s * 0.28, y + s * 0.84, s * 0.44, s * 0.12, color); // 받침대
-    r.rect(cx - s * 0.05, y + s * 0.18, s * 0.1, s * 0.68, color); // 기둥
-    r.rect(cx - s * 0.07, y + s * 0.08, s * 0.14, s * 0.1, color); // 손잡이
-    r.rect(x + s * 0.08, y + s * 0.2, s * 0.84, s * 0.08, color); // 빔
-    r.rect(x + s * 0.15, y + s * 0.28, s * 0.02, s * 0.18, color); // 좌측 줄
-    r.rect(x + s * 0.04, y + s * 0.45, s * 0.24, s * 0.06, color); // 좌측 접시
-    r.rect(x + s * 0.83, y + s * 0.28, s * 0.02, s * 0.18, color); // 우측 줄
-    r.rect(x + s * 0.72, y + s * 0.45, s * 0.24, s * 0.06, color); // 우측 접시
 }
 
 // 와이파이 아이콘 — 점 + 그 위로 갈수록 커지는 곡선 호 3개. 각도(0..π) 방향으로

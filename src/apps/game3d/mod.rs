@@ -1,4 +1,4 @@
-//! 창 안에서 도는 1인칭 3D 게임들(apps/doors_game, apps/maze_game)이 같이 쓰는 도구 —
+//! 창 안에서 도는 1인칭 3D 게임들(apps/doors_game)이 같이 쓰는 도구 —
 //! 게임 화면 배치/렌더(View), 마우스 시점 모드(MouseLook), 플레이어(player.rs),
 //! 타자기 대화창(dialogue.rs). 3D 장면은 `mesh3d.rs` 로 640x480 오프스크린에 그린 뒤 그
 //! 결과를 창 안에 4:3 으로 끼워 넣는다(남는 곳은 검은 띠). CRT 효과는 바깥 OS 화면
@@ -13,14 +13,13 @@ pub mod inventory;
 pub mod item;
 pub mod keys;
 pub mod player;
-pub mod sprite;
 
 use std::cell::RefCell;
 
 use miniquad::{KeyCode, RenderingBackend, TextureId};
 
 use crate::render::gfx::{Rect, Renderer};
-use crate::render::mesh3d::{v_dot, v_len, v_sub, Box3D, Camera, Mesh3D, MeshObject};
+use crate::render::mesh3d::{v_dot, v_sub, Box3D, Camera, Mesh3D, MeshObject};
 
 use super::WinInput;
 use player::Player;
@@ -29,6 +28,8 @@ use player::Player;
 pub const VIEW_W: f32 = 640.0;
 pub const VIEW_H: f32 = 480.0;
 pub const FOV_Y: f32 = std::f32::consts::PI / 3.2;
+const PROMPT_SCALE: f32 = 0.9; // "[E] ..." 상호작용 안내 글자 크기
+const PROMPT_PAD_Y: f32 = 3.0; // 안내 글자 위아래 여백(VIEW 기준)
 const MOUSE_SENS: f32 = 0.0032; // 실제 화면 픽셀당 라디안
 
 // 게임 창마다 자기 전용 3D 오프스크린 타깃(Mesh3D)이 필요하다 — 창 안 장면은 이 텍스처를
@@ -150,27 +151,20 @@ impl View {
         }
     }
 
-    // 조사할 수 있는 물건이 가까이(MARKER_DIST 안) 있으면 그 위에 작은 "!" 표식을 띄운다 — 조준선을 맞추기 전에도 어디에
-    // 뭔가 있는지 알 수 있고, 가까이 갈수록 또렷해진다. 지금 조준 중인 물건은 안내 문구가 대신하므로 호출부에서 뺀다.
-    pub fn draw_marker(&self, r: &mut Renderer, cam: &Camera, pos: [f32; 3], time: f32) {
-        let dist = v_len(v_sub(pos, cam.pos));
-        if dist > MARKER_DIST {
-            return;
-        }
-        let Some((sx, sy)) = world_to_view(cam, pos, self.fov()) else { return };
-        let near = 1.0 - dist / MARKER_DIST;
-        let alpha = (0.3 + 0.5 * near) * (0.85 + 0.15 * (time * 3.0).sin());
-        r.text(self.px(sx - 3.0), self.py(sy - 9.0), "!", 0.9 * self.s * text_scale(), [0.6, 0.9, 1.0, alpha]);
-    }
-
     pub fn draw_prompt(&self, r: &mut Renderer, cam: &Camera, pos: [f32; 3], label: &str) {
         let Some((sx, sy)) = world_to_view(cam, pos, self.fov()) else { return };
         let s = self.s;
         let label = keys::localize_key_hint(&i18n::tr(label));
         let k = text_scale();
-        let tw = r.text_width(&label, 0.7 * s * k);
-        r.rect(self.px(sx + 10.0), self.py(sy - 10.0), tw + 8.0 * s, 16.0 * s * k, [0.0, 0.0, 0.0, 0.6]);
-        r.text(self.px(sx + 14.0), self.py(sy - 8.0), &label, 0.7 * s * k, [0.6, 0.9, 1.0, 1.0]);
+        let text_scale = PROMPT_SCALE * s * k;
+        let tw = r.text_width(&label, text_scale);
+        // 어두운 상자를 글자의 실제 높이에 맞춰 잡아서 위아래 여백이 같게 한다.
+        let (top, bottom) = r.text_ink_y(&label, text_scale);
+        let pad = PROMPT_PAD_Y * s * k;
+        let box_h = bottom - top + pad * 2.0;
+        let box_y = self.py(sy - 2.0) - box_h / 2.0;
+        r.rect(self.px(sx + 10.0), box_y, tw + 8.0 * s, box_h, [0.0, 0.0, 0.0, 0.6]);
+        r.text(self.px(sx + 14.0), box_y + pad - top, &label, text_scale, [0.6, 0.9, 1.0, 1.0]);
     }
 
     // 화면 아래 가운데의 "클릭해서 시점 조작" 안내.
@@ -217,9 +211,6 @@ pub fn text_scale() -> f32 {
     f32::from_bits(TEXT_SCALE_BITS.load(std::sync::atomic::Ordering::Relaxed))
 }
 
-// 이 거리(m) 안의 조사 대상에 "!" 표식을 띄운다.
-pub const MARKER_DIST: f32 = 4.5;
-
 // 확대(zoom)에 따른 세로 시야각 — zoom 0 이면 기본 시야(FOV_Y).
 pub fn fov_for_zoom(zoom: f32) -> f32 {
     FOV_Y / (1.0 + zoom.max(0.0))
@@ -238,14 +229,7 @@ fn world_to_view(cam: &Camera, p: [f32; 3], fov: f32) -> Option<(f32, f32)> {
     Some(((ndc_x * 0.5 + 0.5) * VIEW_W, (1.0 - (ndc_y * 0.5 + 0.5)) * VIEW_H))
 }
 
-// 월드 위치가 지금 화면 안(약간의 여유 포함)에 있는지 — 카메라 뒤거나 옆으로 벗어나 있으면 false.
-// 등 뒤에서 뭔가 나타나게 할 때, 플레이어가 그 순간을 못 보게 하려고 쓴다.
-pub fn is_on_screen(cam: &Camera, p: [f32; 3]) -> bool {
-    const MARGIN: f32 = 80.0;
-    world_to_view(cam, p, FOV_Y).is_some_and(|(x, y)| (-MARGIN..=VIEW_W + MARGIN).contains(&x) && (-MARGIN..=VIEW_H + MARGIN).contains(&y))
-}
-
-// 장면이 확 바뀌는 곳(미로 ↔ 방)에서 쓰는 페이드 — 화면이 검게 어두워졌다가(Out) 그 순간 장면을
+// 장면이 확 바뀌는 곳에서 쓰는 페이드 — 화면이 검게 어두워졌다가(Out) 그 순간 장면을
 // 바꾸고(update 가 true 를 돌려준다) 다시 밝아진다(In). 도는 동안은 게임이 입력/이동을 멈춰야
 // 해서 active() 로 알려준다.
 const FADE_SECS: f32 = 0.6; // 어두워지는 데/밝아지는 데 각각 걸리는 시간

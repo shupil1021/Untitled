@@ -50,6 +50,7 @@ pub struct LobbyScene {
     has_save: bool,         // Continue 버튼 활성화 여부 — 저장된 진행 상태가 있는지
     settings_app: Option<SettingsApp>, // Settings 클릭 시 뜨는 오버레이 패널
     quit_confirm: bool, // Quit 을 눌렀을 때 뜨는 확인창 — 화면을 더 어둡고 불안정하게 만든다
+    new_start_confirm: bool, // 이어할 진행이 있는데 New Start 를 눌렀을 때 뜨는 "정말 새로 시작할까요?" 확인창
 }
 
 impl Default for LobbyScene {
@@ -74,6 +75,7 @@ impl LobbyScene {
             has_save: crate::foundation::load().is_some(),
             settings_app: None,
             quit_confirm: false,
+            new_start_confirm: false,
         }
     }
 
@@ -226,7 +228,7 @@ impl LobbyScene {
     }
 
     fn draw_quit_confirm(&self, r: &mut Renderer, mouse: (f32, f32), lang: Language) {
-        let msg = t(lang, s::CONFIRM_QUIT);
+        let msg = t(lang, if self.new_start_confirm { s::CONFIRM_NEW_START } else { s::CONFIRM_QUIT });
         let tw = r.text_width(msg, 1.0);
         r.text(320.0 - tw / 2.0, 190.0, msg, 1.0, WHITE);
 
@@ -326,8 +328,13 @@ impl Scene for LobbyScene {
 
         // Quit 확인창이 떠 있으면 화면을 더 어둡고 불안정하게 덮은 뒤, 그 위의
         // Quit/Cancel 버튼만 입력을 받는다 — 메뉴 클릭 등 나머지는 다 막는다.
-        if self.quit_confirm {
-            self.draw_quit_intensify(f.r);
+        if self.quit_confirm || self.new_start_confirm {
+            // 종료 확인은 화면을 더 어둡고 불안정하게 흔들고, 새로 시작 확인은 글리치 없이 뒤만 살짝 어둡게(딤드) 하고 묻는다.
+            if self.quit_confirm {
+                self.draw_quit_intensify(f.r);
+            } else {
+                f.r.rect(0.0, 0.0, SCREEN_W, SCREEN_H, [0.0, 0.0, 0.0, 0.55]);
+            }
             self.draw_quit_confirm(f.r, f.input.mouse, lang);
             if f.input.mouse_clicked {
                 for (i, &key) in Self::QUIT_OPTS.iter().enumerate() {
@@ -336,9 +343,15 @@ impl Scene for LobbyScene {
                         continue;
                     }
                     if key == "Yes" {
+                        if self.new_start_confirm {
+                            // 진행 저장 파일만 지우고 평소 부팅 흐름을 탄다(설정은 별도 파일이라 그대로).
+                            crate::foundation::delete();
+                            return Transition::Switch(Box::new(BootScene::new()));
+                        }
                         return Transition::Switch(Box::new(ShutdownScene::new()));
                     } else {
                         self.quit_confirm = false;
+                        self.new_start_confirm = false;
                     }
                 }
             }
@@ -362,6 +375,11 @@ impl Scene for LobbyScene {
                         // 은 게임 진행과 무관한 별도 파일에 살고 있으므로 안 건드린다 —
                         // 여기서 Settings::new() 로 덮어쓰면 로비에서 방금 바꾼 언어
                         // 설정이 New Start 를 누르는 순간 English 로 되돌아가버렸다.
+                        // 이어할 진행이 있으면 지우기 전에 한 번 더 묻는다(실수로 날리지 않게).
+                        if self.has_save {
+                            self.new_start_confirm = true;
+                            return Transition::None;
+                        }
                         crate::foundation::delete();
                         return Transition::Switch(Box::new(BootScene::new()));
                     }

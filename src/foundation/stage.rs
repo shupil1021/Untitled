@@ -12,8 +12,7 @@ pub enum StoryStage {
     Install,    // 친구가 보낸 게임을 받아 설치한다
     TalkToDoor, // 게임을 열어 문과 이야기한다
     Letter,     // 편지를 우편함에 넣고 방을 살펴본다
-    Maze,       // 서브 게임: 미로, 화분, 열쇠, 씨앗
-    Flower,     // 꽃을 피우고(시간) 보내고, 문에게 꽃을 준다
+    Flower,     // 방에 꽃이 없다는 걸 확인했다(데모는 여기까지)
     Jungle,     // 2층: 소파와 이야기한다
     Missions,   // 눈 + 소환 조각 둘을 모은다
     Exchange,   // 재료 셋을 소파에게 건넨다
@@ -22,12 +21,11 @@ pub enum StoryStage {
 }
 
 impl StoryStage {
-    pub const ALL: [StoryStage; 11] = [
+    pub const ALL: [StoryStage; 10] = [
         StoryStage::WaitMail,
         StoryStage::Install,
         StoryStage::TalkToDoor,
         StoryStage::Letter,
-        StoryStage::Maze,
         StoryStage::Flower,
         StoryStage::Jungle,
         StoryStage::Missions,
@@ -59,7 +57,7 @@ pub fn story_stage(fs: &FileSystem) -> StoryStage {
         }
         return StoryStage::Feed;
     }
-    // 1장 — 설치 → 문 → 편지 → 서브 게임(미로, 꽃) → 꽃 전달.
+    // 1장 — 설치 → 문 → 편지 → 꽃 전달.
     if !fs.game_installed {
         return if fs.has_mail(MailId::Friend) { StoryStage::Install } else { StoryStage::WaitMail };
     }
@@ -68,9 +66,6 @@ pub fn story_stage(fs: &FileSystem) -> StoryStage {
     }
     if !d.flower_absence_checked {
         return StoryStage::Letter;
-    }
-    if !fs.maze_progress.planted {
-        return StoryStage::Maze;
     }
     StoryStage::Flower
 }
@@ -91,8 +86,6 @@ mod tests {
         fs.doors_progress.quest_accepted = true;
         assert_eq!(story_stage(&fs), StoryStage::Letter);
         fs.doors_progress.flower_absence_checked = true;
-        assert_eq!(story_stage(&fs), StoryStage::Maze);
-        fs.maze_progress.planted = true;
         assert_eq!(story_stage(&fs), StoryStage::Flower);
         fs.doors_progress.tutorial_done = true;
         assert_eq!(story_stage(&fs), StoryStage::Jungle);

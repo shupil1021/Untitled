@@ -1,6 +1,6 @@
 // PalaceOS Director — 연출/영상 제작 전용 게임 화면 창.
 //
-// 실제 게임(crackhead.exe, src/main.rs)과는 별개의 실행 파일이다 — 게임 코드는
+// 실제 게임(BlackOut.exe, src/main.rs)과는 별개의 실행 파일이다 — 게임 코드는
 // 전혀 안 건드리고, src/lib.rs 가 공개하는 같은 씬/렌더러 모듈을 그대로 가져다
 // 써서 특정 씬을 바로 띄우거나(Boot/Lobby/Desktop/Erase/Shutdown) 로비 화면의
 // 정전기/글리치를 실행 중에 껐다 켤 수 있게 해준다 — 트레일러/스크린샷처럼
@@ -57,7 +57,7 @@ fn make_scene(name: &str) -> Box<dyn Scene> {
 // director 전용 CRT — src/crt.rs::Crt 를 복사해서 글리치 줄무늬 셰이더를
 // 얹은 것이다. 처음엔 crt.rs 자체(=실제 게임과 공유하는 코드)에 이 기능을
 // 넣으려다가, 셰이더 컴파일이 실패하면서(정확한 GLSL 원인은 못 밝혔다)
-// director 뿐 아니라 실제 게임(crackhead.exe)까지 실행하자마자 꺼지는
+// director 뿐 아니라 실제 게임(BlackOut.exe)까지 실행하자마자 꺼지는
 // 사고로 이어졌다 — 그래서 crt.rs 는 이 세션에서 글리치 기능이 생기기
 // 전 상태로 완전히 되돌리고, 이 실험적인 셰이더는 여기 director.rs 안에만
 // 따로 둔다. 이러면 이 셰이더가 또 실패해도(가능성은 낮다고 보지만

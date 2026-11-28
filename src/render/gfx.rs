@@ -106,6 +106,8 @@ pub struct Renderer {
     clip: Option<Rect>,
 }
 
+pub const START_ICON_PX: u32 = 20;
+
 pub struct Assets {
     pub cursor: TextureId, // 커서 스프라이트 시트 (200x113, 아이콘별 하위 사각형으로 잘라 씀)
     // 바탕화면/탐색기 파일 아이콘 — Windows 98 아이콘 팩(사용자 제공)에서 32x32 로 뽑아온 것들.
@@ -122,6 +124,7 @@ pub struct Assets {
     pub icon_exe: TextureId,           // 실행 파일(설치된 게임 test.exe)
     pub icon_setup: TextureId,         // 설치 파일(메일로 받은 test Setup.exe)
     pub icon_sound: TextureId,         // 사운드 파일(.wav)
+    pub icon_start: TextureId,         // 작업표시줄 시작 버튼(톱니바퀴)
     // 이미지 뷰어가 보여주는 사진들 — FileKind::Img(idx) 의
     // idx 가 이 Vec 의 인덱스다. (텍스처, 원본 픽셀 폭, 원본 픽셀 높이) — 종횡비를 살려서
     // 레터박스로 그리려면 원본 크기가 필요해서 아이콘 텍스처들과 달리 크기도 같이 들고 있는다.
@@ -133,19 +136,20 @@ impl Assets {
     pub fn load(ctx: &mut dyn RenderingBackend) -> Assets {
         Assets {
             cursor: load_texture(ctx, include_bytes!("../../assets/cursor.png")),
-            icon_mail: load_texture(ctx, include_bytes!("../../assets/icon_mail.png")),
-            icon_folder: load_texture(ctx, include_bytes!("../../assets/icon_folder.png")),
+            icon_mail: load_texture(ctx, include_bytes!("../../assets/icons/mail.png")),
+            icon_folder: load_texture(ctx, include_bytes!("../../assets/icons/folder.png")),
             icon_txt: load_texture(ctx, include_bytes!("../../assets/icon_txt.png")),
             icon_mp4: load_texture(ctx, include_bytes!("../../assets/icon_mp4.png")),
             icon_lock: load_texture(ctx, include_bytes!("../../assets/icon_lock.png")),
-            icon_computer: load_texture(ctx, include_bytes!("../../assets/icon_computer.png")),
+            icon_computer: load_texture(ctx, include_bytes!("../../assets/icons/computer.png")),
             icon_img: load_texture(ctx, include_bytes!("../../assets/icon_img.png")),
-            icon_envelope: load_texture(ctx, include_bytes!("../../assets/icon_envelope.png")),
-            icon_recycle_empty: load_texture(ctx, include_bytes!("../../assets/icon_recycle_empty.png")),
-            icon_recycle_full: load_texture(ctx, include_bytes!("../../assets/icon_recycle_full.png")),
-            icon_exe: load_texture(ctx, include_bytes!("../../assets/icon_exe.png")),
+            icon_envelope: load_texture(ctx, include_bytes!("../../assets/icons/mail.png")),
+            icon_recycle_empty: load_texture(ctx, include_bytes!("../../assets/icons/recycle.png")),
+            icon_recycle_full: load_texture(ctx, include_bytes!("../../assets/icons/recycle.png")),
+            icon_exe: load_texture(ctx, include_bytes!("../../assets/icons/exe.png")),
             icon_setup: load_texture(ctx, include_bytes!("../../assets/icon_setup.png")),
             icon_sound: load_texture(ctx, include_bytes!("../../assets/icon_sound.png")),
+            icon_start: load_texture_sized(ctx, include_bytes!("../../assets/icons/start.png"), START_ICON_PX),
             // 이미지 뷰어가 보여주는 사진들 — 지금은 게임 폴더(AppData\test\assets)의 이미지
             // 3장뿐이고(gamefiles.rs 가 코드로 만든다), FileKind::Img(i) 의 i 가 이 순서다.
             photos: crate::gamefiles::generated_images().iter().map(|img| upload_rgba(ctx, img)).collect(),
@@ -159,6 +163,14 @@ fn load_texture(ctx: &mut dyn RenderingBackend, png: &[u8]) -> TextureId {
     let tex = ctx.new_texture_from_rgba8(w as u16, h as u16, &img);
     ctx.texture_set_filter(tex, FilterMode::Nearest, MipmapFilterMode::None);
     tex
+}
+
+// 크게 그려진 PNG 를 작게 쓸 때 — Nearest 로 그냥 줄이면 톱니가 깨져서, 올리기 전에
+// 화면에 그릴 크기(px x px)로 부드럽게 축소해 둔다.
+fn load_texture_sized(ctx: &mut dyn RenderingBackend, png: &[u8], px: u32) -> TextureId {
+    let img = image::load_from_memory(png).expect("PNG 디코드 실패").to_rgba8();
+    let img = image::imageops::resize(&img, px, px, image::imageops::FilterType::Triangle);
+    upload_rgba(ctx, &img).0
 }
 
 // 코드로 만든 RGBA 이미지를 텍스처로 올린다 — (텍스처, 폭, 높이). 작은 이미지를 키워 보여줘도
@@ -433,6 +445,17 @@ impl Renderer {
     // draw_tofu() 가 그리는 자리표시자 폭만큼 움직여서 겹쳐 보이지 않게 한다.
     fn glyph_advance(&self, ch: char) -> f32 {
         self.font_glyphs.get(&ch).map(|g| g.advance).unwrap_or(FONT_PX * 0.75)
+    }
+
+    // text(x, y, ..) 로 그렸을 때 실제로 점이 찍히는 세로 범위(y 에서부터의 위, 아래) — 글자를 상자 한가운데에 놓을 때 쓴다.
+    // 칸 높이(CELL_H)에는 글자 위아래의 빈 자리가 고르지 않게 들어 있어서, 칸 기준으로 맞추면 아래로 치우친다.
+    pub fn text_ink_y(&self, text: &str, scale: f32) -> (f32, f32) {
+        let (top, bottom) = text
+            .chars()
+            .filter_map(|c| self.font_glyphs.get(&c))
+            .filter(|g| g.h > 0.0)
+            .fold((f32::MAX, f32::MIN), |(top, bottom), g| (top.min(self.font_ascent - g.ymin - g.h), bottom.max(self.font_ascent - g.ymin)));
+        if top > bottom { (0.0, CELL_H * scale) } else { (top * scale, bottom * scale) }
     }
 
     pub fn text_width(&self, text: &str, scale: f32) -> f32 {

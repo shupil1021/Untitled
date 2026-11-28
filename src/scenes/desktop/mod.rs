@@ -5,11 +5,11 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use crate::apps::{
-    explorer_app_for_folder, explorer_app_refreshed, mail_attachable_files, open, CreditsApp, DateTimeApp, ExplorerApp, ExplorerLocation, MailApp,
+    explorer_app_for_folder, explorer_app_refreshed, mail_attachable_files, open, CreditsApp, ExplorerApp, ExplorerLocation, MailApp,
     MoveDest, OfficialSiteApp, Opened, SettingsApp, mail_from, mail_subject,
 };
 use crate::foundation::{
-    display_name, FileId, FileKind, FileOrigin, FileSystem, Language, SentMail, MailId, Settings, GAME_FILE_NAME, MY_COMPUTER_NAME, SUB_GAME_NAME,
+    display_name, FileId, FileKind, FileOrigin, FileSystem, Language, SentMail, MailId, Settings, GAME_FILE_NAME, MY_COMPUTER_NAME,
     OFFICIAL_SITE_URL, RECYCLE_BIN_NAME,
 };
 use crate::render::gfx::{Assets, Rect, Renderer, CELL_H, SCREEN_H, SCREEN_W};
@@ -81,7 +81,6 @@ const CTX_ROW_H: f32 = CELL_H * CTX_TEXT_SCALE + 4.0;
 const SETTINGS_WIN: FileId = usize::MAX - 1;
 const CREDITS_WIN: FileId = usize::MAX - 2;
 const OFFICIAL_SITE_WIN: FileId = usize::MAX - 3;
-const DATETIME_WIN: FileId = usize::MAX - 4;
 
 struct IconDrag {
     start: (f32, f32),                // 드래그 시작 시점 마우스 좌표
@@ -114,14 +113,10 @@ pub struct DesktopScene {
     // true 였거나 이번 세션에서 이미 울렸으면) 더 안 잰다.
     mail_timer: f32,
     toast: Option<Toast>, // 우측 하단에 잠깐 뜨는 알림 — 없으면 안 보임
-    hint_timer: f32,      // 씨앗을 심은 뒤 흐른 시간 — HINT_MAIL_DELAY 가 지나면 시간 힌트 메일이 온다
     clock_popup: bool,    // 시계를 눌러서 연 날짜 팝업
-    sub_game_timer: f32,  // 두 번째 메일이 온 뒤 흐른 시간 — SUB_GAME_DELAY 가 지나면 서브 게임 아이콘이 생긴다
     toast_timer: f32,                // 위 알림이 사라지기까지 남은 시간
     // PC 시계를 돌렸는지 알아채는 기준점 — 시작할 때의 시스템 시각과 단조 시계. 둘의 흐름이 어긋난 만큼이 시계를 돌린 양이다.
-    clock_probe: (f64, std::time::Instant),
     stage_clock: (crate::foundation::StoryStage, f32), // 지금 이야기 단계와 그 단계에서 흐른 시간 — 단계가 바뀔 때 소요 시간을 로컬 기록에 남긴다
-    skew_notified: [bool; 2], // SkewNotice 종류마다 이번에 이미 알렸는지(시계가 정상으로 돌아오면 다시 알릴 수 있다)
     erase_confirm: bool,   // "Erase All Memory" 확인창 — 화면 전체(다른 창 포함)를 덮는 진짜 모달
     // 창을 열었다 옮기거나 크기를 바꾼 적 있으면 마지막 자리를 여기 기억해둔다(파일
     // ID 로 키) — 지금 열려있는 창은 매 프레임 wm 에서 값을 다시 읽어와 갱신하고,
@@ -133,8 +128,6 @@ pub struct DesktopScene {
 const AUTOSAVE_INTERVAL: f32 = 5.0; // 이 주기(초)마다 설정/바탕화면 상태를 자동 저장한다.
 const MAIL_ARRIVAL_DELAY: f32 = 5.0; // 게임 시작 후 이만큼(초) 지나면 메일이 도착한다.
 const TOAST_DURATION: f32 = 5.0; // 우측 하단 알림이 떠있는 시간(초)
-const HINT_MAIL_DELAY: f32 = 12.0; // 씨앗을 심은 뒤 이만큼(초) 지나면 "시간을 돌려보라"는 힌트 메일이 온다
-const SUB_GAME_DELAY: f32 = 6.0; // 두 번째 메일이 도착한 뒤 이만큼(초) 지나면 "다운로드 완료" + 서브 게임 아이콘
 
 // 우측 하단 알림 한 개 — 제목줄/두 줄 내용. opens_mail 이면 누를 때 Mail 을 연다(새 메일
 // 알림), 아니면 그냥 닫힌다(다운로드 완료 알림).
@@ -193,14 +186,6 @@ impl DesktopScene {
         // 게임 파일 첨부가 생기기 전의 예전 저장 파일이면 지금 채워 넣는다.
         fs.ensure_game_attachment();
         fs.migrate_mail_log();
-        fs.ensure_appdata();
-        if fs.game_installed {
-            // 게임 폴더가 생기기 전에 설치한 예전 저장 파일에도 파일들을 채워 넣는다.
-            crate::gamefiles::install_into(&mut fs);
-        }
-        // 설치된 게임 폴더의 파일들을 지금 진행에 맞춘다(이 기능이 생기기 전에 설치한 저장 파일도 채운다).
-        let now = clock::local_unix_now() + fs.clock_offset_secs;
-        crate::gamefiles::sync_game_files(&mut fs, now);
         // Photos.lock 이 풀려서 폴더로 바뀌었는지는 이제 별도 플래그 없이 fs 스냅샷
         // 자체(이름이 이미 "Photos" 로 바뀌어 있는지)로 판단한다.
         let unlocked = fs.find_by_name("Photos").is_some();
@@ -224,13 +209,9 @@ impl DesktopScene {
             save_timer: 0.0,
             mail_timer: 0.0,
             toast: None,
-            sub_game_timer: 0.0,
-            hint_timer: 0.0,
             clock_popup: false,
             toast_timer: 0.0,
-            clock_probe: (miniquad::date::now(), std::time::Instant::now()),
             stage_clock: (crate::foundation::StoryStage::WaitMail, 0.0),
-            skew_notified: [false; 2],
             erase_confirm: false,
             window_geometry,
         }
@@ -321,7 +302,7 @@ impl Scene for DesktopScene {
             if self.start_button_rect().contains(m.0, m.1) {
                 self.start_open = !self.start_open;
             } else if self.clock_rect().contains(m.0, m.1) {
-                // 시계를 누르면 날짜 팝업 — 시스템 시간을 돌렸을 때 날짜가 실제로 바뀌었는지 확인할 수 있다.
+                // 시계를 누르면 날짜 팝업 — 오늘 날짜를 보여준다.
                 self.clock_popup = !self.clock_popup;
                 self.wifi_info = None;
             } else if self.wifi_rect().contains(m.0, m.1) {
@@ -343,11 +324,6 @@ impl Scene for DesktopScene {
         if self.clock_popup && click && !consumed {
             if self.clock_popup_rect().contains(m.0, m.1) {
                 consumed = true;
-                // 팝업의 "날짜/시간 조정" 버튼 — 가상 시계 창을 연다.
-                if self.clock_popup_button_rect().contains(m.0, m.1) {
-                    self.clock_popup = false;
-                    self.open_datetime(&f.settings, work);
-                }
             } else {
                 self.clock_popup = false;
             }
@@ -423,7 +399,7 @@ impl Scene for DesktopScene {
         // 한 번만 계산해서 그리기와 아래 커서 판정에 같이 쓴다 (제목 문자열 복제+정렬
         // 비용이 있어서 프레임당 여러 번 부르지 않는 게 좋다).
         let taskbar_buttons = self.taskbar_buttons();
-        self.draw_taskbar(f.r, &taskbar_buttons, f.time);
+        self.draw_taskbar(f.r, f.assets, &taskbar_buttons, f.time);
         if self.start_open {
             self.draw_start_menu(f.r, m, lang);
         }

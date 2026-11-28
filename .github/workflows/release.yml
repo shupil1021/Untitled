@@ -17,14 +17,14 @@ jobs:
       matrix:
         include:
           - os: windows-latest
-            artifact: Untitled-windows.exe
-            bin: crackhead.exe
+            artifact: BlackOut.exe
+            bin: BlackOut.exe
           - os: ubuntu-latest
-            artifact: Untitled-linux
-            bin: crackhead
+            artifact: BlackOut-linux
+            bin: BlackOut
           - os: macos-latest
-            artifact: Untitled-macos
-            bin: crackhead
+            artifact: BlackOut-macos
+            bin: BlackOut
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -36,7 +36,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Build
-        run: cargo build --release --bin crackhead
+        run: cargo build --release --bin BlackOut
       - name: Rename
         shell: bash
         run: cp "target/release/${{ matrix.bin }}" "${{ matrix.artifact }}"
@@ -88,9 +88,9 @@ jobs:
           merge-multiple: true
       - name: Zip executables only
         run: |
-          chmod +x bin/Untitled-linux
+          chmod +x bin/BlackOut-linux
           cd bin && tar -xf BlackOut-macos.tar
-          zip -r -y "../Untitled-v${{ inputs.version }}.zip" Untitled-windows.exe Untitled-linux BlackOut.app
+          zip -r -y "../Untitled-v${{ inputs.version }}.zip" BlackOut.exe BlackOut-linux BlackOut.app
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}

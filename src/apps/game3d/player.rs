@@ -1,5 +1,5 @@
 //! 1인칭 플레이어 — WASD 이동(Shift 로 달리기) + 마우스 시점 + 중력/충돌, 그리고 조준 판정.
-//! 창 안에서 도는 3D 게임들(doors_game, maze_game)이 같이 쓴다.
+//! 창 안에서 도는 3D 게임들(doors_game)이 같이 쓴다.
 
 use crate::foundation::Action;
 
@@ -15,6 +15,9 @@ const PLAYER_RADIUS: f32 = 0.3;
 const PLAYER_HEIGHT: f32 = 1.7;
 const EYE_OFFSET: f32 = 1.55;
 const GRAVITY: f32 = -12.0;
+// 이동 관성 — 걷는 속도가 목표 속도를 따라가는 빠르기(지수 보간 계수). 클수록 관성이 약하다.
+const MOVE_RATE: f32 = 14.0;
+const STOP_SPEED: f32 = 0.02; // m/s — 멈추는 중에 이보다 느려지면 바로 선다
 
 // 조준 판정 — 이 거리 안이고, 조준선에서 벗어난 각도가 허용 각도 안이면 "조준 중". 허용 각도는 기본 18° 에 물체
 // 크기(반지름 AIM_RADIUS)가 가까울수록 크게 보이는 만큼을 더한 것이라, 가까이 다가가면 더 널널해진다(작은 물건도
@@ -52,6 +55,7 @@ pub struct Player {
     yaw: f32,
     pitch: f32,
     vel_y: f32,
+    vel: [f32; 3], // 수평 이동 속도 — 관성 때문에 키 입력보다 살짝 늦게 따라간다
     zoom: f32,      // 지금 확대 정도(0 = 기본 시야)
     zoom_goal: f32, // 확대 목표 — 대화가 끝나면 0 으로 돌아간다
     focus: Option<[f32; 3]>, // 카메라가 천천히 돌아서 바라볼 점(상호작용한 대상) — 플레이어가 움직이거나 시점을 돌리면 풀린다
@@ -60,7 +64,7 @@ pub struct Player {
 impl Player {
     // feet 자리에 yaw 방향(0 이면 -Z 쪽)을 보고 선다.
     pub fn at(feet: [f32; 3], yaw: f32) -> Player {
-        Player { feet, yaw, pitch: 0.0, vel_y: 0.0, zoom: 0.0, zoom_goal: 0.0, focus: None }
+        Player { feet, yaw, pitch: 0.0, vel_y: 0.0, vel: [0.0; 3], zoom: 0.0, zoom_goal: 0.0, focus: None }
     }
 
     // 지금 서 있는 자리와 보는 방향(x, y, z, yaw) — 저장해 뒀다가 Player::at 로 되살린다.
@@ -138,9 +142,15 @@ impl Player {
         self.pitch = (self.pitch + dpitch).clamp(-MAX_PITCH, MAX_PITCH);
     }
 
+    // 남은 관성을 없앤다 — 대화/연출로 이동이 멈추는 동안 부른다(풀린 뒤에 미끄러지지 않게).
+    pub fn halt(&mut self) {
+        self.vel = [0.0; 3];
+    }
+
     // can_move 가 false 면(창이 포커스가 아님) 키 입력은 무시하고 중력만 적용한다.
     pub fn update(&mut self, input: &Input, can_move: bool, dt: f32, boxes: &[Box3D]) {
         if can_move {
+            let mut target = [0.0f32; 3];
             let cam = self.camera();
             let (fwd, right) = (cam.forward_flat(), cam.right_flat());
             let mut dir = [0.0f32; 3];
@@ -162,10 +172,17 @@ impl Player {
                 self.zoom_goal = 0.0;
                 let sprint = keys::down(input, Action::Sprint);
                 let speed = if sprint { MOVE_SPEED * SPRINT_MULT } else { MOVE_SPEED };
-                let step = v_scale(dir, speed * dt / len);
-                self.feet[0] += step[0];
-                self.feet[2] += step[2];
+                target = v_scale(dir, speed / len);
             }
+            let k = 1.0 - (-MOVE_RATE * dt.max(0.0)).exp();
+            self.vel = v_add(self.vel, v_scale(v_sub(target, self.vel), k));
+            if v_len(target) == 0.0 && v_len(self.vel) < STOP_SPEED {
+                self.halt();
+            }
+            self.feet[0] += self.vel[0] * dt;
+            self.feet[2] += self.vel[2] * dt;
+        } else {
+            self.halt();
         }
 
         let pushed = resolve_horizontal(self.feet, PLAYER_RADIUS, self.feet[1], PLAYER_HEIGHT, boxes);
@@ -190,7 +207,7 @@ mod tests {
 
     use super::*;
 
-    // 1초 동안 W 를 누르고 앞으로 걸은 거리(shift 면 달린다). 바닥이 없어 떨어지지만 수평 이동은 그대로다.
+    // 속도가 붙은 뒤 1초 동안 W 를 누르고 앞으로 걸은 거리(shift 면 달린다). 바닥이 없어 떨어지지만 수평 이동은 그대로다.
     fn walked(shift: bool) -> f32 {
         let mut input = Input::default();
         input.on_key_down(KeyCode::W, false);
@@ -201,7 +218,34 @@ mod tests {
         for _ in 0..60 {
             p.update(&input, true, 1.0 / 60.0, &[]);
         }
-        p.pose()[2].abs()
+        let start = p.pose()[2];
+        for _ in 0..60 {
+            p.update(&input, true, 1.0 / 60.0, &[]);
+        }
+        (p.pose()[2] - start).abs()
+    }
+
+    #[test]
+    fn movement_eases_in_and_slides_to_a_short_stop() {
+        let mut input = Input::default();
+        input.on_key_down(KeyCode::W, false);
+        let mut p = Player::at([0.0, 0.0, 0.0], 0.0);
+        p.update(&input, true, 1.0 / 60.0, &[]);
+        let first = p.pose()[2].abs();
+        assert!(first > 0.0 && first < MOVE_SPEED / 60.0 * 0.5, "첫 프레임은 느리게: {first}");
+        for _ in 0..60 {
+            p.update(&input, true, 1.0 / 60.0, &[]);
+        }
+        let released = p.pose()[2];
+        let idle = Input::default();
+        for _ in 0..60 {
+            p.update(&idle, true, 1.0 / 60.0, &[]);
+        }
+        let slid = (p.pose()[2] - released).abs();
+        assert!(slid > 0.05 && slid < 0.25, "미끄러진 거리: {slid}");
+        let stopped = p.pose()[2];
+        p.update(&idle, true, 1.0 / 60.0, &[]);
+        assert_eq!(p.pose()[2], stopped, "완전히 선다");
     }
 
     #[test]

@@ -5,17 +5,15 @@
 //! 공용 도구를 쓴다.
 //!
 //! 1장(시작방, world.rs): 사방이 막힌 방 하나, 정면 벽에 닫힌 문 하나. 그 문이 도어즈(Doors,
-//! 말하는 문 NPC)다 — 손잡이를 조준하고 `E`를 누르면 보리지꽃을 달라고 하고 `[Y] 수락 / [N] 거부`
-//! 선택지가 뜬다. 수락하면 책상 위에 편지가 나타나고, 편지 → 우편함 → OS 메일 → 문의 대사 변경 →
-//! 방에 꽃이 없다는 확인 → 두 번째 메일로 이어진다. 서브 게임(maze_game)에서 보낸 꽃이 OS 에서
-//! 내려받아지면 이 게임을 열 때 꽃이 손에 들어와 있고, 문에게 꽃을 주면 자물쇠가 풀려(문이 위로
-//! 올라간다) 1장 튜토리얼이 끝난다. 열린 문으로 나가면 2층이다.
+//! 말하는 문 NPC)다 — 손잡이를 조준하고 `E`를 누르면 보리지꽃을 달라고 하고 `수락 / 거절`
+//! 선택지가 뜬다(W/S 로 고르고 Enter/Space 로 결정). 수락하면 책상 위에 편지가 나타나고, 편지 → 우편함 → OS 메일 → 문의 대사 변경 →
+//! 방에 꽃이 없다는 확인까지가 데모다(엔딩 카드). 꽃을 받으면(데모가 아닌 흐름) 문에게 건네 자물쇠가
+//! 풀리고(문이 위로 올라간다) 1장 튜토리얼이 끝난다. 열린 문으로 나가면 2층이다.
 //!
 //! 2층(floor2.rs, rooms.rs): 도시 한복판의 정글 — 문 5개가 길 한복판에 서 있고, 한구석에 소파가 놓인
 //! 작은 거실이 있다. 계단 입구의 계단 NPC 는 Mr. POTATO CHIP 을 먹고 싶어 하고, 소파 NPC 는 눈 / 뇌 /
 //! 손가락 재료 셋과 그걸 바꿔 준다. 재료는 미션 방(눈 / 뇌 / 손가락)에서 구한다: NPC 의 의뢰를 듣고 →
-//! 기계에서 "게임 받기"(OS 로 설치 파일 메일이 간다) → OS 에서 설치해 미니게임(apps/minigame)을 하고 보상을
-//! 우체통에 넣으면 → 보상 사진 메일이 오고 → 그 사진을 내려받은 뒤 이 게임으로 돌아오면 재료가 들어온다.
+//! 기계/기사의 일은 미니게임을 다시 붙이기 전까지 멈춰 있다.
 //!
 //! 조작: 게임 화면을 클릭하면 마우스 시점 모드, `Esc` 나 다른 창으로 포커스를 옮기면
 //! 풀린다. W/S/A/D 이동, E 상호작용(창이 포커스일 때만). 포커스가 아닌 동안은 게임 시간이 멈춘다
@@ -32,9 +30,11 @@ mod texts;
 mod travel;
 mod world;
 
-// 개발용 미리보기(examples/room_preview.rs) — 시작 방의 상자들과 가구 모델.
+// 개발용 미리보기(examples/room_preview.rs) — 시작 방의 벽/상자들과 가구 모델.
 pub fn preview_start_room() -> (Vec<crate::render::mesh3d::Box3D>, Vec<crate::render::mesh3d::MeshObject>) {
-    (world::room_visible(0.0), furniture::room_meshes(0.0))
+    let mut boxes = world::room_walls_visible();
+    boxes.extend(world::room_visible(0.0));
+    (boxes, furniture::room_meshes(0.0))
 }
 
 use std::cell::RefCell;
@@ -59,15 +59,15 @@ use texts::item_name;
 use world::{Target, DOOR_LIFT, EXIT_POS, HANDLE_POS, PROPS, SPAWN};
 
 const ROOM_CLEAR: [f32; 4] = [0.02, 0.02, 0.03, 1.0];
-// 데모 빌드 — 켜져 있으면 1스테이지(꽃을 문에게 건네는 곳)에서 이야기가 끝난다. 끄면 문이 열려 2층(정글)으로 이어진다.
+// 데모 빌드 — 켜져 있으면 1스테이지(방에 꽃이 없다는 걸 확인하는 곳)에서 이야기가 끝난다. 끄면 문이 열려 2층(정글)으로 이어진다.
 pub(super) const DEMO: bool = true;
 const END_CARD_FADE_SECS: f32 = 1.5; // 엔딩 카드가 어둡게 덮이는 데 걸리는 시간
 const END_CARD_MIN_SECS: f32 = 2.0; // 이만큼 지나야 키로 닫을 수 있다(바로 넘겨 버리지 않게)
 const DOOR_OPEN_SECS: f32 = 1.4; // 자물쇠가 풀리고 문이 올라가는 데 걸리는 시간
 const UNFOLD_SECS: f32 = 2.0; // 계단이 몸을 펼치는 데 걸리는 시간
-const FEED_OPTIONS: &str = "[Y] 먹인다   [N] 나중에";
-const EXCHANGE_OPTIONS: &str = "[Y] 교환하기   [N] 나중에";
-const RESEND_OPTIONS: &str = "[Y] 다시 받기   [N] 괜찮아";
+// 선택지 문구 — [수락 쪽, 거절 쪽].
+const FEED_OPTIONS: [&str; 2] = ["먹인다", "나중에"];
+const EXCHANGE_OPTIONS: [&str; 2] = ["교환하기", "나중에"];
 
 // 지금 조준선이 향한 대상.
 #[derive(Clone, Copy, PartialEq)]
@@ -77,14 +77,12 @@ enum Aim {
     Spot(Spot),            // 미션 방 / 계단 입구
 }
 
-// 대화 끝에 [Y]/[N] 으로 답하는 질문이 무엇인지 — None 이면 도어즈의 첫 부탁(보리지꽃)이다.
+// 대화 끝에 선택지 으로 답하는 질문이 무엇인지 — None 이면 도어즈의 첫 부탁(보리지꽃)이다.
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Ask {
     Errand,   // 소파 NPC 의 재료 의뢰 수락
     Exchange, // 재료 셋을 건네 Mr. POTATO CHIP 과 바꾸기
     Feed,     // 계단 NPC 에게 Mr. POTATO CHIP 먹이기
-    Knight,   // 화장실 기사의 칼 찾기 의뢰 수락(MAIN H-1)
-    Resend(MiniKind), // 받은 게임/보상 파일을 잃어버렸을 때 "다시 받기"(CRT SYS-0)
 }
 
 pub struct DoorsGameApp {
@@ -99,12 +97,9 @@ pub struct DoorsGameApp {
     // 바뀔 때마다 OS 에 저장을 요청해서(saved 와 비교) 창을 닫았다 다시 열어도 이어진다.
     progress: DoorsProgress,
     saved: DoorsProgress,
-    ini_seen: crate::gamefiles::IniEdit, // 고친 game.ini 에 문이 마지막으로 한마디 한 모양 — 같은 고침에는 한 번만 말한다
     letter_notify_pending: bool, // 편지를 넣은 걸 OS 에 아직 못 알렸다(대화가 끝나면 알린다)
-    second_mail_sent: bool, // 그 확인을 OS 에 알려서 두 번째 메일을 요청했는지(한 번만)
     pending_mail: Option<MailId>, // 대화가 끝나면 OS 에 도착시켜 달라고 할 메일
-    pending_resend: Option<MiniKind>, // 대화가 끝나면 OS 에 다시 받게 해 달라고 할 미니게임
-    ask: Option<Ask>,            // 지금 떠 있는 [Y]/[N] 질문(None 이면 도어즈의 부탁)
+    ask: Option<Ask>,            // 지금 떠 있는 선택지 질문(None 이면 도어즈의 부탁)
     // 장소 이동: 대화가 다 끝나면 화면을 덮었다가 장면을 바꾼다.
     fade: Fade,
     pending_move: Option<MainPlace>,
@@ -170,15 +165,12 @@ impl DoorsGameApp {
             aimed: None,
             dialogue,
             // 이어서 하는 거면 이미 보낸 편지/꽃 위치 확인을 OS 에 다시 한 번 알린다(메일은 중복으로 안 온다).
-            ini_seen: crate::gamefiles::IniEdit::None,
             letter_notify_pending: progress.letter_sent,
             saved: progress.clone(),
             door_lift: if progress.tutorial_done { DOOR_LIFT } else { 0.0 },
             unfold: if progress.chip_fed { 1.0 } else { 0.0 },
             progress,
-            second_mail_sent: false,
             pending_mail: None,
-            pending_resend: None,
             ask: None,
             fade: Fade::new(),
             pending_move: None,
@@ -280,7 +272,7 @@ impl DoorsGameApp {
         }
     }
 
-    // [Y]/[N] 로 질문에 답했다.
+    // 선택지 로 질문에 답했다.
     fn answer(&mut self, yes: bool) {
         match self.ask.take() {
             // 도어즈의 첫 부탁 — 수락하면 퀘스트 수락만 기록한다.
@@ -321,23 +313,6 @@ impl DoorsGameApp {
                 }
             }
             // 기사의 칼 찾기 의뢰(MAIN H-1 / H-2) — 수락하면 방귀 + 나팔 연출 뒤 PACK 설치 메일이 간다.
-            Some(Ask::Knight) => {
-                if yes {
-                    self.accept_knight();
-                } else {
-                    self.dialogue.start(vec![Self::line("기사는 무겁게 한숨을 쉬었다.")]);
-                }
-            }
-            // 다시 받기 — 안내 메일과 설치 파일/보상 사진이 사라졌으면 OS 가 새로 만들어 준다.
-            Some(Ask::Resend(kind)) => {
-                if yes {
-                    self.pending_resend = Some(kind);
-                    self.dialogue.start(vec![Self::line("다시 한 번 받았다."), Self::line("컴퓨터에서 확인해 보자.")]);
-                } else {
-                    self.dialogue.start(vec![Self::line("괜찮다고 했다.")]);
-                }
-            }
-            // 계단에게 Mr. POTATO CHIP 먹이기(MAIN C-4) — 한 개를 쓰고 급식 완료를 같이 저장한다.
             Some(Ask::Feed) => {
                 if yes {
                     self.progress.chip_fed = true;
@@ -369,8 +344,6 @@ impl App for DoorsGameApp {
         // 편지 메일을 읽고 이 창으로 돌아왔으면 문이 달라지고, 꽃이 내려받아졌으면 꽃이 들어온다.
         let os = crate::signals::current();
         self.notice_mail_read(os.letter_mail_read, win.focused);
-        self.receive_flower(os.flower_downloaded, win.focused);
-        self.receive_ingredient(os.reward_downloaded, win.focused);
         self.handle_input(win, in_view);
         self.look.request();
         self.dialogue.tick(dt);
@@ -397,6 +370,8 @@ impl App for DoorsGameApp {
             self.look.apply(&mut self.player, win);
             self.player.update(win.input, win.focused, win.dt, &scene.collide);
             self.aimed = self.compute_aim(&scene);
+        } else {
+            self.player.halt();
         }
 
         let cam = self.player.camera();
@@ -406,22 +381,11 @@ impl App for DoorsGameApp {
             view.draw_scene_meshes_aimed(ctx, r, area, &self.slot, scene.clear, &cam, &scene.shown, &scene.meshes);
         }
 
-        let mut aimed_pos: Option<[f32; 3]> = None;
         if let Some(aim) = self.aimed
             && !frozen
+            && let Some((pos, label)) = self.aim_info(aim, &scene)
         {
-            if let Some((pos, label)) = self.aim_info(aim, &scene) {
-                aimed_pos = Some(pos);
-                view.draw_prompt(r, &cam, pos, &label);
-            }
-        }
-        if !frozen {
-            // 조사할 수 있는 물건에는 가까이 가면 작은 표식이 보인다(지금 조준 중인 것은 안내 문구가 대신한다).
-            for pos in self.marker_points(&scene) {
-                if aimed_pos.is_none_or(|a| (a[0] - pos[0]).abs() + (a[1] - pos[1]).abs() + (a[2] - pos[2]).abs() > 0.01) {
-                    view.draw_marker(r, &cam, pos, win.time);
-                }
-            }
+            view.draw_prompt(r, &cam, pos, &label);
         }
         if !self.look.captured() && !frozen {
             view.draw_capture_hint(r);
@@ -446,21 +410,11 @@ impl App for DoorsGameApp {
             return AppAction::LetterSent;
         }
 
-        // 방에 꽃이 없다는 걸 확인했으면(대화가 다 끝난 뒤) OS 에 두 번째 메일을 요청한다.
-        if self.progress.flower_absence_checked && !self.second_mail_sent && !frozen {
-            self.second_mail_sent = true;
-            return AppAction::FlowerAbsenceChecked;
-        }
         // 대화가 끝나면 이 게임에서 비롯된 메일을 도착시켜 달라고 한다.
         if !self.dialogue.active()
             && let Some(id) = self.pending_mail.take()
         {
             return AppAction::DeliverMail(id);
-        }
-        if !self.dialogue.active()
-            && let Some(kind) = self.pending_resend.take()
-        {
-            return AppAction::ResendMini(kind);
         }
         // 진행 상황이 바뀌었으면 OS 에 저장을 요청한다.
         if self.progress != self.saved {
@@ -487,26 +441,6 @@ impl DoorsGameApp {
             Aim::Room(Target::Mailbox) => Some((Target::Mailbox.pos(), "[E] Mailbox".to_string())),
             Aim::Jungle(t) => scene.jungle_items.iter().find(|it| it.target == t).map(|it| (it.center, it.label.to_string())),
             Aim::Spot(s) => scene.room_items.iter().find(|it| it.target == s).map(|it| (it.center, it.label.to_string())),
-        }
-    }
-
-    // 지금 장소에서 조사할 수 있는 것들의 자리(표식을 띄울 곳) — compute_aim 이 후보로 치는 것과 같다.
-    fn marker_points(&self, scene: &Scene) -> Vec<[f32; 3]> {
-        let p = &self.progress;
-        match p.place {
-            MainPlace::StartRoom => {
-                let mut v: Vec<[f32; 3]> = PROPS.iter().map(|pr| pr.center).collect();
-                v.push(Target::Mailbox.pos());
-                if !p.quest_accepted || p.door_changed {
-                    v.push(if p.tutorial_done { EXIT_POS } else { HANDLE_POS });
-                }
-                if p.quest_accepted && !p.has_letter {
-                    v.push(Target::Letter.pos());
-                }
-                v
-            }
-            MainPlace::Jungle => scene.jungle_items.iter().map(|it| it.center).collect(),
-            MainPlace::MissionRoom(_) | MainPlace::StairHall => scene.room_items.iter().map(|it| it.center).collect(),
         }
     }
 

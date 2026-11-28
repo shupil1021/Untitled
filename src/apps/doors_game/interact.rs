@@ -1,5 +1,5 @@
 //! 플레이어가 E 로 조사한 것들의 결과 — 시작방의 문/물건, 정글의 문/표지판/소파, 미션 방의 NPC/기계, 계단 입구,
-//! 그리고 OS 쪽 사건(메일을 읽음, 꽃/보상 사진을 내려받음)에 반응하는 것. 진행 상태(progress)를 바꾸고 대화를 띄운다.
+//! 그리고 OS 쪽 사건(메일을 읽음)에 반응하는 것. 진행 상태(progress)를 바꾸고 대화를 띄운다.
 
 use crate::foundation::{MailId, MainPlace, MiniKind, MissionStep};
 
@@ -10,7 +10,7 @@ use super::rooms::Spot;
 use super::sfx::Cue;
 use super::texts::{door_name, gate_of, item_name, mission_text};
 use super::world::{Target, PROPS};
-use super::{Ask, DoorsGameApp, EXCHANGE_OPTIONS, FEED_OPTIONS, RESEND_OPTIONS};
+use super::{Ask, DoorsGameApp, EXCHANGE_OPTIONS, FEED_OPTIONS};
 
 impl DoorsGameApp {
     // 편지를 우편함에 넣은 뒤 OS 에서 그 편지 메일을 읽었고(mail_read) 이 창으로 돌아왔으면(focused)
@@ -24,72 +24,8 @@ impl DoorsGameApp {
         false
     }
 
-    // 서브 게임이 보낸 꽃이 OS 에서 내려받아졌으면 이 게임을 다시 열었을 때(창이 앞에 왔을 때) 꽃이 손에
-    // 들어와 있다(SUB A+a-20). 시작방에서만, 대화 중이 아닐 때.
-    pub(super) fn receive_flower(&mut self, downloaded: bool, focused: bool) -> bool {
-        let p = &mut self.progress;
-        if downloaded
-            && focused
-            && !p.flower_received
-            && p.place == MainPlace::StartRoom
-            && !self.dialogue.active()
-            && !self.fade.active()
-        {
-            p.flower_received = true;
-            self.dialogue.start(vec![Self::line("어디선가 보낸 꽃이 도착했다."), Self::line("손에 보리지꽃이 쥐어져 있다.")]);
-            return true;
-        }
-        false
-    }
-
-    // 미니게임 보상 사진(충혈된 눈 / 금고 절반)을 내려받고 이 창으로 돌아오면 자동으로 들어온다(MAIN E-3 / R-3).
-    // 리듬은 사진이 없다 — 호수에 넣은 손잡이를 화장실 변기 속 손에게서 받는다(use_toilet).
-    // 어디에 있든(방이든 정글이든) 받는다 — 중간에 나갔다 와도 수령 대기가 복구된다(CRT SYS-2).
-    pub(super) fn receive_ingredient(&mut self, downloaded: [bool; 3], focused: bool) -> bool {
-        if !focused || self.dialogue.active() || self.fade.active() || self.pending_move.is_some() {
-            return false;
-        }
-        for kind in MiniKind::ALL {
-            let i = kind.index();
-            if downloaded[i] && self.progress.missions[i] == MissionStep::Sent {
-                self.progress.missions[i] = MissionStep::Received;
-                self.dialogue.start(Self::lines(mission_text(kind).received));
-                return true;
-            }
-        }
-        false
-    }
-
-    // 고친 game.ini 에 대한 문의 반응 — 같은 고침에 이미 말했으면 None. 진행은 절대 바꾸지 않는다(문은 속지 않는다).
-    pub(super) fn ini_reaction(&mut self, edit: crate::gamefiles::IniEdit) -> Option<Vec<Entry>> {
-        use crate::gamefiles::IniEdit;
-        if edit == self.ini_seen {
-            return None;
-        }
-        self.ini_seen = edit;
-        let voice = Self::line("문고리에서 낮은 목소리가 들려왔다.");
-        match edit {
-            IniEdit::None => None,
-            IniEdit::FakeFlowers => Some(vec![
-                voice,
-                Self::line("설정 파일에 방에 꽃이 있다고 적혀 있네."),
-                Self::line("...냄새가 안 나. 가짜야."),
-                Self::line("진짜 꽃이 필요해."),
-            ]),
-            IniEdit::Mood(m) => Some(vec![voice, Self::line(&i18n::fmt("설정 파일에 내 기분이 '{}'(이)라고 적혀 있네.", &[m.word()])), Self::line("내 기분은 내가 정해.")]),
-            IniEdit::UnknownMood => Some(vec![voice, Self::line("설정 파일에 모르는 말이 적혀 있네."), Self::line("나는 그런 기분이 아니야.")]),
-        }
-    }
-
     // E — 시작방에서 조준 중인 대상을 조사한다.
     pub(super) fn interact_room(&mut self, target: Option<Target>) {
-        // 플레이어가 AppData 의 game.ini 를 고쳐 놨으면 문이 먼저 한마디 한다(같은 고침에는 한 번만 — 그다음 E 부터 평소대로).
-        if target == Some(Target::Door)
-            && let Some(lines) = self.ini_reaction(crate::signals::current().ini_edit)
-        {
-            self.dialogue.start(lines);
-            return;
-        }
         match target {
             // 자물쇠가 풀린 문 — 열린 문간의 빛 속으로 걸어 나간다(MAIN B-0).
             Some(Target::Door) if self.progress.tutorial_done => {
@@ -108,8 +44,8 @@ impl DoorsGameApp {
                     Self::line("철컥, 하고 문 안쪽에서 자물쇠가 풀리는 소리가 났다."),
                 ]);
             }
-            // 데모 — 꽃을 준 뒤엔 문이 열리지 않고, 다시 말을 걸면 데모가 끝났다는 카드가 다시 뜬다.
-            Some(Target::Door) if self.demo && self.progress.flower_given => {
+            // 데모 — 꽃이 없다는 걸 확인한 뒤 다시 말을 걸면 데모가 끝났다는 카드가 다시 뜬다.
+            Some(Target::Door) if self.demo && self.progress.flower_absence_checked => {
                 self.dialogue.start(vec![Self::line("문은 굳게 닫힌 채 조용하다."), Self::line("이야기는 여기까지다. 아직은.")]);
                 self.pending_end_card = true;
             }
@@ -138,8 +74,10 @@ impl DoorsGameApp {
                 if self.progress.quest_accepted && self.progress.door_changed && !self.progress.flower_absence_checked {
                     self.progress.flower_absence_checked = true;
                     lines.push(Self::line("방에는 꽃이 없는 것 같다..."));
-                    // 이어서 오는 메일(두 번째 메일)을 눈치채게 한다.
-                    lines.push(Self::line("그때 어디선가 희미한 알림음이 울렸다."));
+                    // 데모는 여기까지 — 대사가 끝나면 엔딩 카드가 뜬다.
+                    if self.demo {
+                        self.pending_end_card = true;
+                    }
                 }
                 self.dialogue.start(lines);
             }
@@ -272,26 +210,12 @@ impl DoorsGameApp {
         }
     }
 
-    // 게임 받기 기계(눈의 방 / 금고의 방) — 의뢰를 들은 뒤 누르면 OS 로 설치 파일이 첨부된 메일이 간다(E-2 / R-2).
+    // 게임 받기 기계(눈의 방 / 금고의 방) — 미니게임을 다시 붙이기 전까지는 의뢰를 들은 뒤에도 꺼져 있다.
     fn use_machine(&mut self, kind: MiniKind) {
-        let text = mission_text(kind);
-        let i = kind.index();
-        match self.progress.missions[i] {
-            MissionStep::Start => self.dialogue.start(Self::lines(text.machine_locked)),
-            // 지금 서 있는 자리도 같이 저장된다.
-            MissionStep::Talked => {
-                self.progress.missions[i] = MissionStep::Sent;
-                self.pending_mail = Some(kind.task_mail());
-                self.progress.pose = Some(self.player.pose());
-                self.dialogue.start(Self::lines(text.machine_send));
-            }
-            // 이미 받았다 — 파일을 잃어버렸다면 다시 받을 수 있다.
-            step => {
-                self.ask = Some(Ask::Resend(kind));
-                let mut lines = Self::lines(if step == MissionStep::Sent { text.machine_waiting } else { text.machine_done });
-                lines.push(Entry::Ask("게임 파일을 다시 받을까?".to_string(), RESEND_OPTIONS));
-                self.dialogue.start(lines);
-            }
+        if self.progress.missions[kind.index()] == MissionStep::Start {
+            self.dialogue.start(Self::lines(mission_text(kind).machine_locked));
+        } else {
+            self.dialogue.start(vec![Self::line("기계가 꺼져 있다. 아직 준비 중인 것 같다.")]);
         }
     }
 
@@ -380,17 +304,10 @@ impl DoorsGameApp {
         match spot {
             Spot::Npc => match step {
                 MissionStep::Start | MissionStep::Talked => {
-                    self.ask = Some(Ask::Knight);
-                    let mut lines = Self::lines(text.talk_first);
-                    lines.push(Entry::Choice("기사의 의뢰를 받아들일래?".to_string()));
-                    self.dialogue.start(lines);
+                    self.progress.missions[i] = MissionStep::Talked;
+                    self.dialogue.start(Self::lines(text.talk_first));
                 }
-                MissionStep::Sent => {
-                    self.ask = Some(Ask::Resend(kind));
-                    let mut lines = Self::lines(text.talk_waiting);
-                    lines.push(Entry::Ask("기사가 보낸 게임 파일을 다시 받을까?".to_string(), RESEND_OPTIONS));
-                    self.dialogue.start(lines);
-                }
+                MissionStep::Sent => self.dialogue.start(Self::lines(text.talk_waiting)),
                 MissionStep::Received => self.dialogue.start(vec![Self::line("내 칼이 돌아왔군! 그 칼을 변기에 꽂아 주시오.")]),
                 MissionStep::Built | MissionStep::Revealed => self.dialogue.start(vec![Self::line("물을 내려 보시오. 칼의 힘이 깨어날 것이오.")]),
                 MissionStep::Fragment => {
@@ -414,45 +331,15 @@ impl DoorsGameApp {
         }
     }
 
-    // 기사의 의뢰를 수락했다(H-2) — 방귀 소리와 퀘스트 시작 자막, 중세 효과음이 한 번 나오고 PACK 설치 메일이 간다.
-    pub(super) fn accept_knight(&mut self) {
-        self.progress.missions[MiniKind::Finger.index()] = MissionStep::Sent;
-        self.pending_mail = Some(MiniKind::Finger.task_mail());
-        self.progress.pose = Some(self.player.pose());
-        self.sfx_cue = Some(Cue::QuestStart);
-        self.dialogue.start(vec![
-            Self::line("기사가 의뢰를 받아들이자 어디선가 뿌웅, 하는 소리가 울렸다."),
-            Self::line("[ 퀘스트 시작: 기사의 잃어버린 칼 ]"),
-            Self::line("(중세풍 나팔 소리가 울려 퍼졌다.)"),
-            Self::line("어디선가 알림음이 울린다..."),
-        ]);
-    }
-
-    // 변기 — 진행에 따라 하는 일이 달라진다(H-3 ~ H-7).
+    // 변기 — 진행에 따라 하는 일이 달라진다(H-5 ~ H-7).
     fn use_toilet(&mut self, step: MissionStep) {
         let i = MiniKind::Finger.index();
-        let lake = crate::signals::current().lake_delivered;
         match step {
             MissionStep::Start | MissionStep::Talked => {
                 self.dialogue.start(vec![Self::line("변기의 물 내리는 손잡이 자리가 비어 있다."), Self::line("먼저 기사와 이야기해 보자.")]);
             }
-            MissionStep::Sent if !lake => {
-                self.dialogue.start(vec![Self::line("변기에는 손잡이가 달려 있어야 할 자리가 비어 있다."), Self::line("구멍 속은 어둡고 축축하다.")]);
-            }
-            // 호수에 손잡이를 넣었다 — 변기 속에서 손이 나와 그 손잡이를 내민다(H-3).
-            MissionStep::Sent if !self.progress.hand_out => {
-                self.progress.hand_out = true;
-                self.dialogue.start(vec![
-                    Self::line("변기 속에서 물소리가 났다."),
-                    Self::line("하얀 손이 불쑥 올라와 무언가를 내밀고 있다."),
-                    Self::line("호수에 넣었던 변기 손잡이다."),
-                ]);
-            }
-            // 손이 내민 손잡이를 받는다(H-4).
             MissionStep::Sent => {
-                self.progress.hand_out = false;
-                self.progress.missions[i] = MissionStep::Received;
-                self.dialogue.start(Self::lines(mission_text(MiniKind::Finger).received));
+                self.dialogue.start(vec![Self::line("변기에는 손잡이가 달려 있어야 할 자리가 비어 있다."), Self::line("구멍 속은 어둡고 축축하다.")]);
             }
             // 빈 자리에 끼운다(H-5) — 손잡이는 소비된다.
             MissionStep::Received => {

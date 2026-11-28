@@ -80,7 +80,7 @@ impl Inventory {
             let (col, row) = (i % COLS, i / COLS);
             let (x, y) = (gx + col as f32 * (SLOT + GAP), gy + row as f32 * (SLOT + GAP));
             let picked = i == self.sel && i < items.len();
-            let edge = if picked { [1.0, 0.9, 0.5, 1.0] } else { [0.45, 0.45, 0.5, 1.0] };
+            let edge = if picked { [0.6, 0.9, 1.0, 1.0] } else { [0.45, 0.45, 0.5, 1.0] };
             r.rect(view.px(x), view.py(y), SLOT * s, SLOT * s, edge);
             r.rect(view.px(x + 2.0), view.py(y + 2.0), (SLOT - 4.0) * s, (SLOT - 4.0) * s, [0.08, 0.08, 0.12, 1.0]);
             if let Some(item) = items.get(i) {
@@ -98,7 +98,7 @@ impl Inventory {
         if let Some(item) = items.get(self.sel) {
             let name = i18n::tr(&item.name);
             let nw = r.text_width(&name, 1.1 * s);
-            r.text(cx - nw / 2.0, view.py(info_y), &name, 1.1 * s, [1.0, 0.9, 0.5, 1.0]);
+            r.text(cx - nw / 2.0, view.py(info_y), &name, 1.1 * s, [0.6, 0.9, 1.0, 1.0]);
             let max_w = (VIEW_W - 120.0) * s;
             for (i, line) in crate::ui::wrap_lines(r, &i18n::tr(item.desc), 0.85 * s, max_w).iter().take(3).enumerate() {
                 let lw = r.text_width(line, 0.85 * s);

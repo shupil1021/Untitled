@@ -1,12 +1,17 @@
 [package]
 name = "crackhead"
-version = "0.5.0"
+version = "0.5.1"
 edition = "2024"
 # director/director_panel(연출·영상 제작용 별개 실행 파일)이 추가되면서 `cargo
 # run`이 "어느 걸 실행할지 모르겠다"며 --bin 을 요구하기 시작했다 — 실제 게임
-# (crackhead)을 기본으로 지정해서 예전처럼 `cargo run`만으로 게임이 바로
+# (BlackOut)을 기본으로 지정해서 예전처럼 `cargo run`만으로 게임이 바로
 # 뜨게 한다. director 를 실행하려면 `cargo run --bin director`로 명시한다.
-default-run = "crackhead"
+default-run = "BlackOut"
+
+# 게임 실행 파일 이름은 BlackOut (라이브러리 크레이트 이름은 crackhead 그대로).
+[[bin]]
+name = "BlackOut"
+path = "src/main.rs"
 
 [dependencies]
 miniquad = "0.4"

@@ -9,14 +9,10 @@ pub const FIRST_MAIL_FROM: &str = "old.friend@mail.com";
 // 없는 글자(U+FFFD)는 렌더러가 깨진 글자(마름모) 자리표시자로 그려서 그대로 깨져 보인다.
 pub const SECOND_MAIL_FROM: &str = "\u{FFFD}\u{FFFD}\u{FFFD}@mail.com";
 
-// 메일마다 보낸 사람 — 첫 메일만 친구, 미니게임 메일은 각 방의 NPC 이름이고, 나머지는 이름이 깨져 있다.
-// 알림 토스트(desktop.rs)도 쓴다.
-pub fn mail_from(id: MailId, lang: Language) -> &'static str {
+// 메일마다 보낸 사람 — 첫 메일만 친구, 나머지는 이름이 깨져 있다. 알림 토스트(desktop.rs)도 쓴다.
+pub fn mail_from(id: MailId, _lang: Language) -> &'static str {
     match id {
         MailId::Friend => FIRST_MAIL_FROM,
-        MailId::EyeTask | MailId::EyeReward | MailId::EyeHint => t(lang, s::FROM_EYE),
-        MailId::BrainTask | MailId::BrainReward | MailId::BrainHint => t(lang, s::FROM_BRAIN),
-        MailId::FingerTask | MailId::FingerReward | MailId::FingerHint => t(lang, s::FROM_FINGER),
         _ => SECOND_MAIL_FROM,
     }
 }
@@ -28,20 +24,8 @@ pub fn mail_subject(id: MailId, lang: Language) -> &'static str {
         match id {
             MailId::Friend => s::GAME_MAIL_SUBJECT,
             MailId::Letter => s::LETTER_MAIL_SUBJECT,
-            MailId::Flower => s::FLOWER_MAIL_SUBJECT,
-            MailId::Hint => s::HINT_MAIL_SUBJECT,
-            MailId::Photo => s::PHOTO_MAIL_SUBJECT,
             MailId::Outside => s::OUTSIDE_MAIL_SUBJECT,
             MailId::Shopping => s::SHOPPING_MAIL_SUBJECT,
-            MailId::EyeTask => s::EYE_TASK_SUBJECT,
-            MailId::EyeReward => s::EYE_REWARD_SUBJECT,
-            MailId::BrainTask => s::BRAIN_TASK_SUBJECT,
-            MailId::BrainReward => s::BRAIN_REWARD_SUBJECT,
-            MailId::FingerTask => s::FINGER_TASK_SUBJECT,
-            MailId::FingerReward => s::FINGER_REWARD_SUBJECT,
-            MailId::EyeHint => s::EYE_HINT_MAIL_SUBJECT,
-            MailId::BrainHint => s::BRAIN_HINT_MAIL_SUBJECT,
-            MailId::FingerHint => s::FINGER_HINT_MAIL_SUBJECT,
             MailId::Meal => s::MEAL_MAIL_SUBJECT,
             MailId::End2F => s::END2F_MAIL_SUBJECT,
         },
@@ -54,20 +38,8 @@ pub(super) fn mail_body(id: MailId, lang: Language) -> &'static str {
         match id {
             MailId::Friend => s::GAME_MAIL_BODY,
             MailId::Letter => s::LETTER_MAIL_BODY,
-            MailId::Flower => s::FLOWER_MAIL_BODY,
-            MailId::Hint => s::HINT_MAIL_BODY,
-            MailId::Photo => s::PHOTO_MAIL_BODY,
             MailId::Outside => s::OUTSIDE_MAIL_BODY,
             MailId::Shopping => s::SHOPPING_MAIL_BODY,
-            MailId::EyeTask => s::EYE_TASK_BODY,
-            MailId::EyeReward => s::EYE_REWARD_BODY,
-            MailId::BrainTask => s::BRAIN_TASK_BODY,
-            MailId::BrainReward => s::BRAIN_REWARD_BODY,
-            MailId::FingerTask => s::FINGER_TASK_BODY,
-            MailId::FingerReward => s::FINGER_REWARD_BODY,
-            MailId::EyeHint => crate::strings::minigame::EYE_HINT,
-            MailId::BrainHint => crate::strings::minigame::DRIVE_HINT,
-            MailId::FingerHint => crate::strings::minigame::PACK_HINT,
             MailId::Meal => s::MEAL_MAIL_BODY,
             MailId::End2F => s::END2F_MAIL_BODY,
         },

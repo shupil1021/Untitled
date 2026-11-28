@@ -4,6 +4,9 @@
 // 있다 — src/bin/director.rs(연출/영상 제작용 컨트롤러)도 같은 라이브러리를
 // 가져다 쓴다.
 
+// 게임을 실행할 때 검은 콘솔창이 같이 뜨지 않게(Windows 전용 설정, 다른 OS 에서는 무시된다).
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
 use std::cell::RefCell;
 use std::rc::Rc;
 

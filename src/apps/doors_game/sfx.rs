@@ -1,16 +1,15 @@
 //! 메인 게임의 효과음 — 코드로 만든 WAV(gamefiles/sounds.rs)를 임시 폴더에 써서 한 번 재생한다.
-//! 퀘스트 시작(방귀 + 중세 나팔, MAIN H-2)과 변기 물 내리기(MAIN H-6). 소리 크기는 설정을 따른다.
+//! 변기 물 내리기(MAIN H-6). 소리 크기는 설정을 따른다.
 
 use std::cell::RefCell;
 use std::rc::Rc;
 
 use crate::foundation::Settings;
-use crate::gamefiles::{flush_wav, quest_start_wav, wav_duration};
+use crate::gamefiles::{flush_wav, wav_duration};
 use crate::platform::video::Audio;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum Cue {
-    QuestStart,
     Flush,
 }
 
@@ -30,7 +29,6 @@ impl Sfx {
         }
         let (Some(cue), Some(settings)) = (cue, settings) else { return };
         let (name, wav) = match cue {
-            Cue::QuestStart => ("quest_start.wav", quest_start_wav()),
             Cue::Flush => ("flush.wav", flush_wav()),
         };
         let dir = std::env::temp_dir().join("palaceos_audio");

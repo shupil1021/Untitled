@@ -1,14 +1,11 @@
-//! 게임 진행 상태와 이름표 — 창 안 게임들(메인/서브/미니게임)의 저장되는 진행, 받은편지함에 올 수 있는 메일의
+//! 게임 진행 상태와 이름표 — 창 안 게임의 저장되는 진행, 받은편지함에 올 수 있는 메일의
 //! 종류(MailId), 설치되는 게임 파일 이름 상수.
 
 use serde::{Deserialize, Serialize};
 
 // ---- 창 안 게임들의 진행 상황(저장 파일에 실려서 창을 닫았다 다시 열어도 이어진다) ----
-// 앱은 열릴 때 fs 의 값을 복사해 받고, 바뀔 때마다 AppAction::SaveDoors/SaveMaze 로 돌려줘서
+// 앱은 열릴 때 fs 의 값을 복사해 받고, 바뀔 때마다 AppAction::SaveDoors 로 돌려줘서
 // desktop.rs 가 fs 에 쓰고 저장한다. "Erase All Memory" 는 저장 파일을 지우므로 같이 초기화된다.
-
-// 서브 게임 열쇠 개수(문 3개, 열쇠 3개).
-pub const MAZE_KEYS: usize = 3;
 
 // 메인 게임(방 + 문) 진행.
 #[derive(Clone, Default, PartialEq, Debug, Serialize, Deserialize)]
@@ -114,25 +111,7 @@ pub enum MainPlace {
     StairHall, // 계단 입구
 }
 
-// 서브 게임(미로 + 방) 진행.
-#[derive(Clone, Default, PartialEq, Debug, Serialize, Deserialize)]
-pub struct MazeProgress {
-    pub has_can: bool,
-    pub pot_checked: bool,    // 화분을 조사했다 → 플레이어가 등을 돌렸을 때 사물함이 나타난다
-    #[serde(default)]
-    pub locker_seen: bool,    // 사물함이 나타났다(화분 조사 뒤, 시야 밖에서 생긴다)
-    pub locker_checked: bool, // 사물함을 조사했다 → 문 3개가 열린다
-    pub keys: [bool; MAZE_KEYS],
-    pub seed: bool,
-    pub planted: bool,
-    pub planted_at: Option<f64>, // 씨앗을 심은 때(시스템 시간, 유닉스 초)
-    pub bloomed: bool,           // 시스템 시간이 1년 넘게 흘러 꽃이 폈다
-    pub has_flower: bool,        // 꽃을 꺾어서 가지고 있다
-    pub flower_sent: bool,       // 꽃을 우체통에 넣어 보냈다
-    pub hub_visited: bool,       // 방에 이미 한 번 올라와 봤다(처음엔 상황 설명 대사가 나온다)
-}
-
-// 2층 미션 방 셋에서 받는 2D 미니게임들 — 눈(탄막) / 뇌(레이싱) / 손가락(포장 리듬).
+// 2층 미션 방 셋 — 눈 / 뇌 / 손가락.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 pub enum MiniKind {
     Eye,
@@ -151,81 +130,6 @@ impl MiniKind {
         }
     }
 
-    // 게임 이름(.exe 뗀 것) — 설치 마법사 문구와 AppData 폴더 이름에 쓴다.
-    pub fn app_name(self) -> &'static str {
-        match self {
-            MiniKind::Eye => "SHY_EYE",
-            MiniKind::Brain => "BRAIN_DRIVE",
-            MiniKind::Finger => "PACK",
-        }
-    }
-
-    pub fn exe_name(self) -> &'static str {
-        match self {
-            MiniKind::Eye => "SHY_EYE.exe",
-            MiniKind::Brain => "BRAIN_DRIVE.exe",
-            MiniKind::Finger => "PACK.exe",
-        }
-    }
-
-    pub fn setup_name(self) -> &'static str {
-        match self {
-            MiniKind::Eye => "SHY_EYE Setup.exe",
-            MiniKind::Brain => "BRAIN_DRIVE Setup.exe",
-            MiniKind::Finger => "PACK Setup.exe",
-        }
-    }
-
-    // 메일로 오는 보상 사진 파일 이름과 gamefiles::generated_images() 안의 인덱스 — 눈과 금고 절반만 있다
-    // (리듬은 호수에 넣은 손잡이를 변기 속 손에게서 받으므로 메일/사진이 없다).
-    pub fn image_name(self) -> &'static str {
-        match self {
-            MiniKind::Eye => "bloodshot_eye.png",
-            MiniKind::Brain => "vault_half.png",
-            MiniKind::Finger => "severed_finger.png",
-        }
-    }
-
-    pub fn image_index(self) -> usize {
-        crate::gamefiles::REWARD_IMAGE_BASE + self.index()
-    }
-
-    // 이 미니게임의 안내 메일 / 보상 메일.
-    pub fn task_mail(self) -> MailId {
-        match self {
-            MiniKind::Eye => MailId::EyeTask,
-            MiniKind::Brain => MailId::BrainTask,
-            MiniKind::Finger => MailId::FingerTask,
-        }
-    }
-
-    // 보상을 우체통(프린터)에 넣었을 때 가는 메일 — 리듬은 없다.
-    pub fn reward_mail(self) -> Option<MailId> {
-        match self {
-            MiniKind::Eye => Some(MailId::EyeReward),
-            MiniKind::Brain => Some(MailId::BrainReward),
-            MiniKind::Finger => None,
-        }
-    }
-
-    // 첫 실패 뒤 한 번 가는 힌트 메일.
-    pub fn hint_mail(self) -> MailId {
-        match self {
-            MiniKind::Eye => MailId::EyeHint,
-            MiniKind::Brain => MailId::BrainHint,
-            MiniKind::Finger => MailId::FingerHint,
-        }
-    }
-}
-
-// 미니게임 하나의 진행 — 중간에 창을 닫아도 유지된다(판 하나가 도중에 끊기면 그 판만 처음부터).
-#[derive(Clone, Copy, Default, PartialEq, Eq, Debug, Serialize, Deserialize)]
-pub struct MiniProgress {
-    pub cleared: bool,       // 클리어해서 보상 상자가 나왔다
-    pub reward_taken: bool,  // 상자에서 재료를 꺼냈다
-    pub reward_sent: bool,   // 재료를 우체통에 넣어 보냈다(리듬은 호수에 넣었다)
-    #[serde(default)]
-    pub way_open: bool,      // 클리어 뒤 보상 앞의 길을 열었다 — 레이싱: 트랙 밖으로 나왔다(XA-0), 리듬: 게임의 주체를 처치했다(XB-1)
 }
 
 // 받은편지함에 도착할 수 있는 메일들 — 도착 순서는 게임 진행에 따라 달라서(mail_log) 번호가
@@ -234,32 +138,15 @@ pub struct MiniProgress {
 pub enum MailId {
     Friend, // 친구가 보낸 게임 설치 파일 메일(타이머로 도착)
     Letter, // 문(도어즈)의 편지 — 방의 우편함에 넣으면 도착
-    Flower, // "내가 꽃을 구할 수 있는 곳을 알고 있어" — 방에 꽃이 없다는 걸 확인하면 도착
-    Hint,   // "바탕화면에서 시간을 돌려도..." — 서브 게임에서 씨앗을 심으면 도착
-    Photo,  // 꽃 사진 첨부 메일 — 꽃을 우체통에 넣으면 도착
     Outside, // "밖이라고?" — 2층 정글에 처음 나오면 도착(MAIN B-1)
     Shopping, // "장보기 목록" — 소파 NPC 의 재료 의뢰를 수락하면 도착(MAIN B-3)
-    EyeTask,  // 눈의 방 탄막 게임 설치 파일 메일(MAIN E-2 → CRT E-0)
-    EyeReward,
-    BrainTask,
-    BrainReward,
-    FingerTask,
-    FingerReward, // 예전 저장 파일에만 있을 수 있다(지금 리듬은 보상 메일이 없다)
-    EyeHint,    // 각 미니게임을 처음 실패한 뒤 한 번 오는 힌트 메일
-    BrainHint,
-    FingerHint,
     End2F, // "계속됩니다" — 2층을 끝내고(계단 아래로 이어지는 길) 엔딩 카드가 뜰 때 도착
     Meal, // "식사 준비" — 소파 NPC 에게서 Mr. POTATO CHIP 을 받으면 도착(MAIN C-2)
 }
-// File Explorer 의 "AppData" 탭 = 이 이름의 폴더 노드의 내용(탭 이름도 같은 문자열).
-pub const APPDATA_NAME: &str = "AppData";
 // 첫 메일에 첨부돼 오는 게임 설치 파일(FileKind::GameSetup)과, 설치가 끝나면
 // 바탕화면에 생기는 게임 아이콘(FileKind::Game)의 fs 이름.
 pub const GAME_SETUP_NAME: &str = "test Setup.exe";
 pub const GAME_FILE_NAME: &str = "test.exe";
-// 설치할 때 게임 안 AppData 폴더 밑에 만들어지는 게임 폴더 이름(gamefiles.rs) — 게임 이름(.exe 뗀 것).
-pub const GAME_FOLDER_NAME: &str = "test";
-pub const SUB_GAME_NAME: &str = "test2.exe";
 
 
 #[cfg(test)]

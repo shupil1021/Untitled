@@ -59,7 +59,7 @@ fn letter_loop_gates_the_flower_check() {
     assert!(app.progress.flower_absence_checked);
 }
 
-// 꽃이 도착 → 문에게 건넴 → 자물쇠가 풀려 문이 올라감 → 문으로 나가 2층 정글에 서고 메일이 온다.
+// 꽃을 가진 상태 → 문에게 건넴 → 자물쇠가 풀려 문이 올라감 → 문으로 나가 2층 정글에 서고 메일이 온다.
 #[test]
 fn flower_unlocks_the_door_and_leads_outside() {
     let progress = DoorsProgress { quest_accepted: true, has_letter: true, letter_sent: true, door_changed: true, flower_absence_checked: true, ..DoorsProgress::default() };
@@ -67,10 +67,7 @@ fn flower_unlocks_the_door_and_leads_outside() {
     app.demo = false; // 데모가 아닌 전체 흐름(문이 열려 정글로)을 확인한다
     quiet(&mut app);
 
-    assert!(!app.receive_flower(false, true), "꽃을 아직 내려받지 않았으면 안 들어온다");
-    assert!(!app.receive_flower(true, false), "이 창이 앞에 오기 전엔 안 들어온다");
-    assert!(app.receive_flower(true, true) && app.progress.flower_received);
-    assert!(!app.receive_flower(true, true), "꽃은 한 번만 들어온다");
+    app.progress.flower_received = true;
 
     // 꽃을 갖고 문에게 말을 걸기 전엔 문이 닫혀 있다. 건네면 대사 뒤에 자물쇠가 풀린다.
     quiet(&mut app);
@@ -161,127 +158,17 @@ fn errand_needs_the_stairs_first_and_unlocks_the_mission_doors() {
     assert_eq!(app.pending_move, Some(MainPlace::MissionRoom(MiniKind::Brain)));
 }
 
-// 눈의 방 한 바퀴: 의뢰 → 기계(메일) → 보상 사진 내려받음 → 재료 → 달라진 NPC.
+// 미니게임을 다시 붙이기 전까지 게임 받기 기계는 의뢰를 들은 뒤에도 꺼져 있다 — 메일도 가지 않는다.
 #[test]
-fn a_mission_runs_from_request_to_ingredient() {
+fn mission_machines_are_off_for_now() {
     let progress = DoorsProgress { errand_accepted: true, place: MainPlace::MissionRoom(MiniKind::Eye), tutorial_done: true, ..DoorsProgress::default() };
     let mut app = DoorsGameApp::new(progress);
-    quiet(&mut app);
-
-    app.interact_spot(Spot::Machine);
-    assert_eq!(app.progress.missions[0], MissionStep::Start, "NPC 의뢰를 듣기 전엔 기계가 안 켜진다");
     quiet(&mut app);
     app.interact_spot(Spot::Npc);
     assert_eq!(app.progress.missions[0], MissionStep::Talked);
     quiet(&mut app);
     app.interact_spot(Spot::Machine);
-    assert_eq!(app.progress.missions[0], MissionStep::Sent);
-    assert_eq!(app.pending_mail, Some(MailId::EyeTask));
-    assert!(app.progress.pose.is_some(), "게임을 받는 순간 서 있는 자리도 저장된다");
-
-    quiet(&mut app);
-    assert!(!app.receive_ingredient([false; 3], true), "사진을 내려받기 전엔 재료가 없다");
-    assert!(!app.receive_ingredient([true, false, false], false), "창이 앞에 오기 전엔 안 들어온다");
-    assert!(app.receive_ingredient([true, false, false], true));
-    assert_eq!(app.progress.missions[0], MissionStep::Received);
-    assert_eq!(app.ingredients(), 1);
-    quiet(&mut app);
-    assert!(!app.receive_ingredient([true, false, false], true), "재료는 한 번만 받는다");
-
-    quiet(&mut app);
-    app.interact_spot(Spot::Npc);
-    assert_eq!(app.progress.missions[0], MissionStep::Done);
-    quiet(&mut app);
-    app.interact_spot(Spot::Machine);
-    assert_eq!(app.progress.missions[0], MissionStep::Done, "끝난 방을 다시 찾아도 보상은 추가로 안 준다");
-    assert_eq!(app.ingredients(), 1);
-}
-
-// 금고의 방 한 바퀴: 의뢰 → 기계(메일) → 금고 반쪽뿐 → 사진(금고 절반) 내려받음 → 맞춰 완성 → 열어서 소환 조각.
-#[test]
-fn the_vault_room_runs_from_half_to_fragment() {
-    let progress = DoorsProgress { errand_accepted: true, place: MainPlace::MissionRoom(MiniKind::Brain), tutorial_done: true, ..DoorsProgress::default() };
-    let mut app = DoorsGameApp::new(progress);
-    let step = |app: &DoorsGameApp| app.progress.missions[MiniKind::Brain.index()];
-    quiet(&mut app);
-    app.interact_spot(Spot::Npc);
-    quiet(&mut app);
-    app.interact_spot(Spot::Machine);
-    assert_eq!(step(&app), MissionStep::Sent);
-    assert_eq!(app.pending_mail, Some(MailId::BrainTask));
-
-    quiet(&mut app);
-    app.interact_spot(Spot::Safe);
-    assert_eq!(step(&app), MissionStep::Sent, "절반이 없으면 금고는 맞출 수 없다");
-    quiet(&mut app);
-    assert!(app.receive_ingredient([false, true, false], true));
-    assert_eq!(step(&app), MissionStep::Received);
-    assert_eq!(app.ingredients(), 0, "금고 절반은 교환 재료가 아니다");
-
-    quiet(&mut app);
-    app.interact_spot(Spot::Safe);
-    assert_eq!(step(&app), MissionStep::Built);
-    quiet(&mut app);
-    app.interact_spot(Spot::Safe);
-    assert_eq!(step(&app), MissionStep::Fragment);
-    assert_eq!(app.ingredients(), 1, "소환 조각(레이싱)만 교환 재료다");
-    quiet(&mut app);
-    app.interact_spot(Spot::Safe);
-    assert_eq!(step(&app), MissionStep::Fragment, "금고의 내용물은 다시 얻을 수 없다");
-    quiet(&mut app);
-    app.interact_spot(Spot::Npc);
-    assert_eq!(step(&app), MissionStep::Done);
-}
-
-// 화장실 한 바퀴: 기사의 의뢰 수락(효과음 + 메일) → 호수 전달 → 변기 속 손 → 손잡이 → 조립 → 물 내리기 → 조각 → 보고.
-#[test]
-fn the_bathroom_runs_from_the_knights_request_to_the_fragment() {
-    let progress = DoorsProgress { errand_accepted: true, place: MainPlace::MissionRoom(MiniKind::Finger), tutorial_done: true, ..DoorsProgress::default() };
-    let mut app = DoorsGameApp::new(progress);
-    let step = |app: &DoorsGameApp| app.progress.missions[MiniKind::Finger.index()];
-    quiet(&mut app);
-    app.interact_spot(Spot::Npc);
-    assert_eq!(app.ask, Some(Ask::Knight));
-    app.answer(false);
-    assert_eq!(step(&app), MissionStep::Start, "거절하면 의뢰는 시작되지 않는다");
-    quiet(&mut app);
-    app.interact_spot(Spot::Npc);
-    app.answer(true);
-    assert_eq!(step(&app), MissionStep::Sent);
-    assert_eq!(app.pending_mail, Some(MailId::FingerTask));
-    assert_eq!(app.sfx_cue, Some(sfx::Cue::QuestStart));
-
-    // 호수에 손잡이를 넣기 전엔 변기가 비어 있다(신호는 OS 가 쓴다).
-    crate::signals::update(|s| s.lake_delivered = false);
-    quiet(&mut app);
-    app.interact_spot(Spot::Toilet);
-    assert!(!app.progress.hand_out);
-    crate::signals::update(|s| s.lake_delivered = true);
-    quiet(&mut app);
-    app.interact_spot(Spot::Toilet);
-    assert!(app.progress.hand_out && step(&app) == MissionStep::Sent, "손이 나오는 것과 손잡이를 받는 것은 따로다");
-    quiet(&mut app);
-    app.interact_spot(Spot::Toilet);
-    assert_eq!(step(&app), MissionStep::Received);
-    assert!(!app.progress.hand_out && app.ingredients() == 0);
-    quiet(&mut app);
-    app.interact_spot(Spot::Toilet);
-    assert_eq!(step(&app), MissionStep::Built);
-    quiet(&mut app);
-    app.interact_spot(Spot::Toilet);
-    assert_eq!(step(&app), MissionStep::Revealed);
-    assert_eq!(app.sfx_cue, Some(sfx::Cue::Flush));
-    quiet(&mut app);
-    app.interact_spot(Spot::Toilet);
-    assert_eq!(step(&app), MissionStep::Fragment);
-    assert_eq!(app.ingredients(), 1);
-    quiet(&mut app);
-    app.interact_spot(Spot::Toilet);
-    assert_eq!(step(&app), MissionStep::Fragment, "물을 또 내려도 조각은 더 나오지 않는다");
-    quiet(&mut app);
-    app.interact_spot(Spot::Npc);
-    assert_eq!(step(&app), MissionStep::Done);
-    crate::signals::update(|s| s.lake_delivered = false);
+    assert!(app.dialogue.active() && app.progress.missions[0] == MissionStep::Talked && app.pending_mail.is_none());
 }
 
 // 재료 셋 → 소파에게 교환 → 봉투(Mr. POTATO CHIP) → 계단에게 먹임 → 계단이 펼쳐지고 2층이 끝난다.
@@ -490,38 +377,18 @@ fn finishing_floor_two_shows_the_end_card_once() {
     assert!(app.end_card.is_none() && app.pending_mail.is_none());
 }
 
-// 플레이어가 고친 game.ini 에 문이 한마디 하지만, 같은 고침에는 한 번만이고 진행은 바뀌지 않는다.
+// 데모 — 방에 꽃이 없다는 걸 확인하면 대사 뒤에 엔딩 카드가 뜬다. 문에게 다시 말을 걸어도 문은 닫힌 채이고 카드가 다시 뜬다.
 #[test]
-fn the_door_comments_on_an_edited_ini_once() {
-    use crate::gamefiles::{IniEdit, IniMood};
-    let mut app = DoorsGameApp::new(DoorsProgress::default());
-    quiet(&mut app);
-    let before = app.progress.clone();
-    assert!(app.ini_reaction(IniEdit::None).is_none());
-    let lines = app.ini_reaction(IniEdit::FakeFlowers).expect("가짜 꽃에는 문이 말한다");
-    assert_eq!(lines.len(), 4);
-    assert!(app.ini_reaction(IniEdit::FakeFlowers).is_none(), "같은 고침에는 한 번만");
-    assert!(app.ini_reaction(IniEdit::Mood(IniMood::Hopeful)).is_some(), "다른 고침에는 또 말한다");
-    assert!(app.ini_reaction(IniEdit::UnknownMood).is_some());
-    // 원래대로 되돌리면(None) 다음에 또 고쳤을 때 다시 말한다.
-    assert!(app.ini_reaction(IniEdit::None).is_none());
-    assert!(app.ini_reaction(IniEdit::UnknownMood).is_some());
-    assert_eq!(app.progress, before, "문은 속지 않는다 — 진행은 그대로다");
-}
-
-
-// 데모 — 꽃을 건네면 문은 열리지 않고 엔딩 카드가 뜬다. 다시 말을 걸어도 문은 닫힌 채이고 카드가 다시 뜬다.
-#[test]
-fn the_demo_ends_when_the_flower_is_given() {
-    let progress = DoorsProgress { quest_accepted: true, door_changed: true, flower_absence_checked: true, flower_received: true, ..DoorsProgress::default() };
+fn the_demo_ends_when_the_flower_is_found_missing() {
+    let progress = DoorsProgress { quest_accepted: true, has_letter: true, letter_sent: true, door_changed: true, ..DoorsProgress::default() };
     let mut app = DoorsGameApp::new(progress);
     assert!(app.demo, "기본은 데모 빌드");
     quiet(&mut app);
-    app.interact_room(Some(Target::Door));
+    app.interact_room(Some(Target::Prop(0)));
+    assert!(app.progress.flower_absence_checked && app.pending_end_card);
+    app.update_end_card(0.1);
+    assert!(app.end_card.is_none(), "대사가 끝나기 전엔 카드가 안 뜬다");
     quiet(&mut app);
-    app.advance_scene(0.1);
-    assert!(app.progress.flower_given && !app.progress.tutorial_done && app.door_anim.is_none(), "문은 열리지 않는다");
-    assert!(app.pending_end_card);
     app.update_end_card(0.1);
     assert_eq!(app.end_card, Some(0.0));
     assert!(app.pending_mail.is_none(), "2층 끝 메일은 가지 않는다");
@@ -529,5 +396,5 @@ fn the_demo_ends_when_the_flower_is_given() {
     app.end_card = None;
     quiet(&mut app);
     app.interact_room(Some(Target::Door));
-    assert!(app.pending_end_card && app.pending_move.is_none());
+    assert!(app.pending_end_card && app.pending_move.is_none() && !app.progress.tutorial_done);
 }

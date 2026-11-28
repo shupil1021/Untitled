@@ -1,5 +1,6 @@
 //! 화면 아래쪽 대화창 — 타자기처럼 한 글자씩(글자마다 살짝 다른 간격으로) 나타나는
-//! 대사 줄(Line)과 `[Y] 수락 / [N] 거부` 선택지(Choice). 좌표/크기는 전부 게임 화면
+//! 대사 줄(Line)과 선택지(Choice) — 선택지는 RPG
+//! 쯔꾸르처럼 대화창 오른쪽 위의 작은 창에서 W/S 로 고르고 Enter/Space 로 결정한다. 좌표/크기는 전부 게임 화면
 //! 기준 해상도(VIEW_W x VIEW_H) 값이고, 그릴 때 배율을 곱한다.
 //!
 //! 건너뛰기: Space 를 0.25초 이상 누르고 있으면 대사가 바로 다 나오고, **이미 한 번 본 줄**은 저절로 넘어간다(NPC 에게
@@ -7,11 +8,12 @@
 
 use miniquad::KeyCode;
 
+use crate::foundation::Action;
 use crate::random::Rng;
 use crate::render::gfx::{Renderer, CELL_H};
 
 use super::super::WinInput;
-use super::{i18n, VIEW_H, VIEW_W};
+use super::{i18n, keys, VIEW_H, VIEW_W};
 
 const SIDE_MARGIN: f32 = 24.0;
 const BOTTOM_MARGIN: f32 = 36.0;
@@ -20,12 +22,16 @@ const TEXT_SCALE: f32 = 1.4;
 const LINE_H: f32 = CELL_H * TEXT_SCALE;
 const CHAR_DELAY_MIN: f32 = 0.02;
 const CHAR_DELAY_MAX: f32 = 0.09;
+const DEFAULT_OPTIONS: [&str; 2] = ["수락", "거절"];
+const CHOICE_PAD: f32 = 12.0;
+const CHOICE_ROW_H: f32 = LINE_H + 6.0;
+const CHOICE_MIN_W: f32 = 150.0;
 
 pub enum Entry {
     Line(String),
     Choice(String),
-    // 선택지인데 [Y]/[N] 옆에 붙는 말을 직접 정한다("[Y] 먹인다   [N] 나중에").
-    Ask(String, &'static str),
+    // 선택지 문구를 직접 정한다([수락 쪽, 거절 쪽]).
+    Ask(String, [&'static str; 2]),
 }
 
 // Space 를 이만큼(초) 이상 누르고 있어야 건너뛰기 — 한 번 톡 눌러서 줄을 넘기는 것과 구분한다.
@@ -37,6 +43,7 @@ pub struct Dialogue {
     marked: bool,                            // 지금 줄이 다 나온 순간을 이미 처리했다(본 줄 기록은 줄마다 한 번만)
     was_seen: bool,                          // 지금 줄이 이번에 다 나오기 전에 이미 본 줄이었다
     entries: Vec<Entry>,
+    cursor: usize,        // 선택지에서 지금 가리키는 줄(0 = 수락 쪽)
     index: usize,         // 몇 번째 항목을 보여주는 중인지 — len 이면 대화 끝(안 뜸)
     visible_chars: usize, // 그 항목에서 지금까지 드러낸 글자 수
     next_char_in: f32,    // 다음 글자를 드러내기까지 남은 시간(초)
@@ -45,7 +52,7 @@ pub struct Dialogue {
 
 impl Dialogue {
     pub fn new() -> Dialogue {
-        Dialogue { seen: std::collections::HashSet::new(), hold: 0.0, marked: false, was_seen: false, entries: Vec::new(), index: 0, visible_chars: 0, next_char_in: 0.0, rng: Rng::from_time() }
+        Dialogue { seen: std::collections::HashSet::new(), hold: 0.0, marked: false, was_seen: false, entries: Vec::new(), cursor: 0, index: 0, visible_chars: 0, next_char_in: 0.0, rng: Rng::from_time() }
     }
 
     // 지금 대화에 든 항목(줄/선택지) 수 — 테스트에서 "숨은 한 줄이 붙었나"를 볼 때 쓴다.
@@ -69,12 +76,12 @@ impl Dialogue {
         self.visible_chars >= self.text().chars().count()
     }
 
-    // 지금 항목이 다 타이핑된 선택지인지 — 이때만 Y/N 이 먹는다.
+    // 지금 항목이 다 타이핑된 선택지인지 — 이때만 선택지를 고를 수 있다.
     pub fn choice_ready(&self) -> bool {
         matches!(self.entries.get(self.index), Some(Entry::Choice(_) | Entry::Ask(..))) && self.fully_typed()
     }
 
-    // 대화가 떠 있는 동안의 입력 처리(선택지면 Y/N, 아니면 아무 키/클릭으로 넘기기) —
+    // 대화가 떠 있는 동안의 입력 처리(선택지면 W/S 로 고르고 Enter/Space 로 결정, 아니면 아무 키/클릭으로 넘기기) —
     // 이번 프레임에 선택지에 답했으면 Some(수락 여부). 대화가 안 떠 있으면 아무것도 안 한다.
     pub fn handle_input(&mut self, win: &WinInput, in_view: bool) -> Option<bool> {
         if !self.active() {
@@ -83,17 +90,19 @@ impl Dialogue {
         let input = win.input;
         self.update_skip(input.is_down(KeyCode::Space), win.dt);
         if self.choice_ready() {
-            let answer = if input.pressed(KeyCode::Y) {
-                Some(true)
-            } else if input.pressed(KeyCode::N) {
-                Some(false)
-            } else {
-                None
-            };
-            if answer.is_some() {
+            // 위/아래 — W/S, 방향키, 그리고 설정에서 바꾼 앞/뒤 이동 키.
+            let up = input.pressed(KeyCode::W) || input.pressed(KeyCode::Up) || keys::pressed(input, Action::Forward);
+            let down = input.pressed(KeyCode::S) || input.pressed(KeyCode::Down) || keys::pressed(input, Action::Back);
+            if up {
+                self.cursor = 0;
+            } else if down {
+                self.cursor = 1;
+            } else if input.pressed(KeyCode::Enter) || input.pressed(KeyCode::Space) {
+                let yes = self.cursor == 0;
                 self.choose();
+                return Some(yes);
             }
-            return answer;
+            return None;
         }
         if (input.any_key_pressed() && !input.pressed(KeyCode::Escape)) || (win.mouse_clicked && in_view) {
             self.advance();
@@ -117,10 +126,11 @@ impl Dialogue {
             .map(|e| match e {
                 Entry::Line(s) => Entry::Line(i18n::tr(&s)),
                 Entry::Choice(s) => Entry::Choice(i18n::tr(&s)),
-                Entry::Ask(s, options) => Entry::Ask(i18n::tr(&s), i18n::tr_static(options)),
+                Entry::Ask(s, options) => Entry::Ask(i18n::tr(&s), options.map(i18n::tr_static)),
             })
             .collect();
         self.index = 0;
+        self.cursor = 0;
         self.visible_chars = 0;
         self.next_char_in = 0.0;
         self.marked = false;
@@ -129,6 +139,7 @@ impl Dialogue {
     fn next_entry(&mut self) {
         self.marked = false;
         self.index += 1;
+        self.cursor = 0;
         self.visible_chars = 0;
         self.next_char_in = 0.0;
     }
@@ -143,7 +154,7 @@ impl Dialogue {
         }
     }
 
-    // 다 타이핑된 선택지에서 Y/N 을 골랐을 때 — 다음 항목으로 넘어간다.
+    // 다 타이핑된 선택지에서 답을 골랐을 때 — 다음 항목으로 넘어간다.
     pub fn choose(&mut self) {
         if self.choice_ready() {
             self.next_entry();
@@ -212,13 +223,35 @@ impl Dialogue {
         }
         if self.choice_ready() {
             let options = match self.entries.get(self.index) {
-                Some(Entry::Ask(_, options)) => options,
-                _ => i18n::tr_static("[Y] 수락   [N] 거부"),
+                Some(Entry::Ask(_, options)) => *options,
+                _ => DEFAULT_OPTIONS.map(i18n::tr_static),
             };
-            r.text(x + 16.0 * s, bottom_y, options, TEXT_SCALE * s, [1.0, 0.9, 0.5, 1.0]);
+            self.draw_choices(r, x + w, y, s, options);
         } else if self.fully_typed() && (time * 2.2).sin() > 0.0 {
             // 다 나온 평범한 줄이면 깜빡이는 화살표로 "아무 키나 눌러 계속" 신호.
             r.text(x + w - 30.0 * s, bottom_y, "v", TEXT_SCALE * s, [0.8, 0.8, 0.85, 1.0]);
+        }
+    }
+
+    // 대화창 오른쪽 위에 붙는 선택지 창 — (right, bottom) 은 대화창의 오른쪽 위 모서리.
+    fn draw_choices(&self, r: &mut Renderer, right: f32, bottom: f32, s: f32, options: [&str; 2]) {
+        let k = TEXT_SCALE * s;
+        let marker_w = r.text_width("> ", k);
+        let text_w = options.iter().map(|o| r.text_width(o, k)).fold(0.0, f32::max);
+        let w = (marker_w + text_w + CHOICE_PAD * 2.0 * s).max(CHOICE_MIN_W * s);
+        let h = (CHOICE_ROW_H * options.len() as f32 + CHOICE_PAD * 2.0 - 6.0) * s;
+        let (x, y) = (right - w, bottom - h - 6.0 * s);
+        r.rect(x, y, w, h, [0.0, 0.0, 0.0, 0.82]);
+        r.rect(x, y, w, 2.0 * s, [0.6, 0.6, 0.65, 0.9]);
+        for (i, option) in options.iter().enumerate() {
+            let row_y = y + (CHOICE_PAD + i as f32 * CHOICE_ROW_H) * s;
+            let selected = i == self.cursor;
+            if selected {
+                r.rect(x + 4.0 * s, row_y - 3.0 * s, w - 8.0 * s, CHOICE_ROW_H * s, [0.6, 0.9, 1.0, 0.18]);
+                r.text(x + CHOICE_PAD * s, row_y, ">", k, [0.6, 0.9, 1.0, 1.0]);
+            }
+            let color = if selected { [0.6, 0.9, 1.0, 1.0] } else { [0.8, 0.8, 0.85, 1.0] };
+            r.text(x + CHOICE_PAD * s + marker_w, row_y, option, k, color);
         }
     }
 }
@@ -287,6 +320,49 @@ mod tests {
         }
         assert!(d.active(), "선택지에서 멈춘다");
         assert!(d.choice_ready(), "선택지는 다 나온 채 답을 기다린다");
+    }
+
+    // 한 프레임에 키 하나를 누른 입력을 대화창에 넣는다.
+    fn press(d: &mut Dialogue, key: KeyCode) -> Option<bool> {
+        let mut input = crate::scenes::Input::default();
+        input.on_key_down(key, false);
+        let win = WinInput { input: &input, dt: 0.016, time: 0.0, focused: true, mouse: (0.0, 0.0), mouse_down: false, mouse_clicked: false, wheel: 0.0 };
+        d.handle_input(&win, false)
+    }
+
+    fn at_choice() -> Dialogue {
+        let mut d = Dialogue::new();
+        d.start(vec![Entry::Choice("들어줄래?".to_string())]);
+        for _ in 0..200 {
+            d.tick(0.05);
+        }
+        d
+    }
+
+    #[test]
+    fn choices_are_picked_with_ws_and_confirmed_with_enter_or_space() {
+        let mut d = at_choice();
+        assert_eq!(press(&mut d, KeyCode::Enter), Some(true), "처음에는 수락을 가리킨다");
+        assert!(!d.active());
+
+        let mut d = at_choice();
+        assert_eq!(press(&mut d, KeyCode::S), None);
+        assert_eq!(press(&mut d, KeyCode::S), None, "맨 아래에서 더 내려가지 않는다");
+        assert_eq!(press(&mut d, KeyCode::Space), Some(false));
+
+        let mut d = at_choice();
+        press(&mut d, KeyCode::S);
+        press(&mut d, KeyCode::W);
+        assert_eq!(press(&mut d, KeyCode::Space), Some(true));
+    }
+
+    #[test]
+    fn other_keys_do_not_answer_a_choice() {
+        let mut d = at_choice();
+        for key in [KeyCode::Y, KeyCode::N, KeyCode::E] {
+            assert_eq!(press(&mut d, key), None);
+        }
+        assert!(d.choice_ready());
     }
 
     #[test]

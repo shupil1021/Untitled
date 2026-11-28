@@ -27,17 +27,10 @@ pub enum FileKind {
     // 메일로 받는 게임 설치 파일("test Setup.exe") — 열면 설치 마법사
     // (apps/game_installer.rs)가 뜬다. 메일로 오는 게임은 항상 이 Setup 파일로 온다.
     GameSetup,
-    // 두 번째 메일 뒤 "다운로드 완료" 알림과 함께 바탕화면에 생기는 서브 게임 아이콘
-    // ("test2.exe") — 열면 미로 게임(apps/maze_game)이 OS 창 안에서 뜬다.
-    SubGame,
     // 설치 마법사가 끝나면 바탕화면에 생기는 게임 아이콘("test.exe") — 친구가 메일로
     // 보낸 크랙 게임(STORY.md 7-1절). 열면 OS 안의 창 하나로 3D 게임
     // (apps/doors_game.rs)이 돈다.
     Game,
-    // 미니게임(눈/뇌/손가락)의 설치 파일 — 메일 첨부로 오고, 열면 설치 마법사가 뜬다.
-    MiniSetup(MiniKind),
-    // 설치가 끝나 바탕화면에 생긴 미니게임 아이콘 — 열면 2D 미니게임 창이 뜬다.
-    MiniGame(MiniKind),
     Deleted,                                            // FileSystem::delete_permanently() 로 지워진 자리 — 그 무엇에서도 더는 참조되지 않는다
 }
 
@@ -75,40 +68,18 @@ pub struct FileSystem {
     // 게임 안 이벤트(AppAction)가 deliver_mail 로 도착시킨다.
     #[serde(default)]
     pub mail_log: Vec<MailId>,
-    // 예전 저장 파일 호환용 — mail_log 가 생기기 전엔 "첫 메일 도착"/"두 번째 메일 도착"/"그 뒤
-    // 몇 통 더"를 이 값들로 기록했다. 불러온 직후 migrate_mail_log 가 mail_log 로 옮긴다.
+    // 예전 저장 파일 호환용 — mail_log 가 생기기 전엔 "첫 메일 도착"을 이 값으로 기록했다. 불러온 직후
+    // migrate_mail_log 가 mail_log 로 옮긴다.
     #[serde(default, rename = "mail_arrived")]
     legacy_mail_arrived: bool,
-    // 읽은 메일의 인덱스(MailApp::seed_messages 순번) — MailApp 자체는 창을 닫거나
-    // 3초 주기 새로고침으로 새로 만들어질 때마다 통째로 새 인스턴스가 되므로, 읽음
-    // 여부를 여기(저장 파일에 실리는 fs)에 둬야 새로고침은 물론 게임을 종료했다
-    // 재시작해도 유지된다. #[serde(default)] 는 이 필드가 없던 예전 저장 파일도
-    // (그냥 다 안 읽은 것으로) 계속 불러올 수 있게 해준다.
-    #[serde(default, rename = "mail2_arrived")]
-    legacy_mail2_arrived: bool,
-    #[serde(default, rename = "extra_mails")]
-    legacy_extra_mails: usize,
-    // 창 안 게임들의 진행 상황 — 위 DoorsProgress/MazeProgress 참고. 이 필드가 없던 예전 저장
+    // 창 안 게임들의 진행 상황 — 위 DoorsProgress 참고. 이 필드가 없던 예전 저장
     // 파일은 처음부터 시작으로 불러온다.
     #[serde(default)]
     pub doors_progress: DoorsProgress,
-    #[serde(default)]
-    pub maze_progress: MazeProgress,
-    // 서브 게임에서 씨앗을 심었는지 — 힌트 메일이 올 차례인지 판단하는 데 쓴다.
-    #[serde(default)]
-    pub seed_planted: bool,
-    // 가상 시계 — "날짜 및 시간 조정" 창에서 맞춘, 실제 PC 시간에 더해지는 초(0 이면 실제 시간 그대로). 시스템 시계를
-    // 바꿀 수 없는 PC 에서도 서브 게임의 시간 퍼즐을 풀 수 있게 하는 대체 경로다.
-    #[serde(default)]
-    pub clock_offset_secs: i64,
     // 플레이어가 메모장에서 고친 글 파일들 — 게임이 진행에 맞춰 자기 파일을 다시 쓸 때(gamefiles::sync_game_files) 이 파일들은
     // 건드리지 않는다(고친 흔적이 그대로 남는다).
     #[serde(default)]
     pub player_edited: Vec<FileId>,
-    // 꽃 사진 첨부 노드(flower.png) — 꽃이 발송될 때 처음 만들어진다. 바탕화면/Downloads 어디에도
-    // 안 놓이고 메일에서 "Download" 해야 Downloads 에 생긴다.
-    #[serde(default)]
-    pub flower_image: Option<FileId>,
     #[serde(default, rename = "email_read")]
     pub mail_read: Vec<usize>,
     // Mail 의 "Write Mail" 탭에서 실제로 보낸 메일들 — Mail 앱의 "Sent Items" 탭에
@@ -125,19 +96,6 @@ pub struct FileSystem {
     // 열어도 마법사 없이 "이미 설치됨" 페이지로 연다(바탕화면 아이콘 중복 방지).
     #[serde(default)]
     pub game_installed: bool,
-    // 서브 게임(test2.exe)이 바탕화면에 이미 생겼는지 — 두 번째 메일이 온 뒤 잠깐 있다가
-    // "다운로드 완료" 알림과 함께 한 번만 생긴다.
-    #[serde(default)]
-    pub sub_game_ready: bool,
-    // 미니게임 셋(눈/뇌/손가락)의 진행, 메일로 오는 설치 파일 노드, 설치 여부, 보상 사진 노드 — 인덱스는 MiniKind::index().
-    #[serde(default)]
-    pub minis: [MiniProgress; 3],
-    #[serde(default)]
-    pub mini_setup: [Option<FileId>; 3],
-    #[serde(default)]
-    pub mini_installed: [bool; 3],
-    #[serde(default)]
-    pub reward_image: [Option<FileId>; 3],
 }
 
 // Mail 의 "Write Mail" 탭에서 보낸 메일 한 통 — fs.sent_mail 에 쌓인다. 첨부는
@@ -208,30 +166,18 @@ impl FileSystem {
             ever_downloaded: Vec::new(),
             mail_log: Vec::new(),
             legacy_mail_arrived: false,
-            legacy_mail2_arrived: false,
-            legacy_extra_mails: 0,
             doors_progress: DoorsProgress::default(),
-            maze_progress: MazeProgress::default(),
-            seed_planted: false,
-            clock_offset_secs: 0,
             player_edited: Vec::new(),
-            flower_image: None,
             mail_read: Vec::new(),
             sent_mail: Vec::new(),
             trash_origin: Vec::new(),
             game_installed: false,
-            sub_game_ready: false,
-            minis: [MiniProgress::default(); 3],
-            mini_setup: [None; 3],
-            mini_installed: [false; 3],
-            reward_image: [None; 3],
         };
 
         // 바탕화면엔 고정 아이콘들만 둔다 — 나머지 예제 파일들은 다 치웠다.
         let explorer = fs.add(MY_COMPUTER_NAME, FileKind::Explorer);
         let mail = fs.add("Mail", FileKind::Mail { attachment: None });
         fs.ensure_game_attachment();
-        fs.ensure_appdata();
 
         // 휴지통도 그냥 이름이 "Recycle Bin"인 빈 Folder — 드래그로 파일을 옮기면
         // desktop_folder_drop_target_at 이 다른 폴더와 똑같이 인식하고, 더블클릭하면
@@ -244,65 +190,13 @@ impl FileSystem {
         fs
     }
 
-    // File Explorer 의 "AppData" 탭이 보여주는 폴더 노드 — 바탕화면에는 안 놓이고 탭으로만
-    // 보인다. 없으면 만든다(예전 저장 파일에도 그대로 채워 넣는다). 설치된 게임 폴더가 이
-    // 안에 들어간다(gamefiles.rs).
-    pub fn ensure_appdata(&mut self) -> FileId {
-        match self.find_by_name(APPDATA_NAME) {
-            Some(id) => id,
-            None => self.add(APPDATA_NAME, FileKind::Folder { children: Vec::new() }),
-        }
-    }
-
     // 메일을 받은편지함에 도착시킨다 — 이미 도착했으면 아무것도 안 하고 false(중복 도착 방지).
     pub fn deliver_mail(&mut self, id: MailId) -> bool {
         if self.mail_log.contains(&id) {
             return false;
         }
-        self.prepare_mail_assets(id);
         self.mail_log.push(id);
         true
-    }
-
-    // 메일에 붙어 올 첨부 노드(설치 파일 / 보상 사진)를 (없으면) 만들어 둔다.
-    fn prepare_mail_assets(&mut self, id: MailId) {
-        for kind in MiniKind::ALL {
-            let i = kind.index();
-            if id == kind.task_mail() && self.mini_setup[i].is_none() {
-                self.mini_setup[i] = Some(self.add(kind.setup_name(), FileKind::MiniSetup(kind)));
-            }
-            if Some(id) == kind.reward_mail() && self.reward_image[i].is_none() {
-                self.reward_image[i] = Some(self.add(kind.image_name(), FileKind::Img(kind.image_index())));
-            }
-        }
-        if id == MailId::Photo {
-            self.ensure_flower_image();
-        }
-    }
-
-    // "다시 받기" — 그 미니게임의 안내 메일이 없으면 다시 도착시키고, 영구 삭제돼서 사라진 설치 파일/보상 사진은
-    // 새로 만들어 메일에 다시 붙인다(CRT SYS-0). 아무것도 안 바뀌었으면(메일에 그대로 있으면) false.
-    pub fn resend_mini_mails(&mut self, kind: MiniKind) -> bool {
-        let i = kind.index();
-        let mut changed = self.deliver_mail(kind.task_mail());
-        if let Some(id) = self.mini_setup[i]
-            && matches!(self.nodes[id].kind, FileKind::Deleted)
-        {
-            self.mini_setup[i] = Some(self.add(kind.setup_name(), FileKind::MiniSetup(kind)));
-            changed = true;
-        }
-        if let Some(id) = self.reward_image[i]
-            && matches!(self.nodes[id].kind, FileKind::Deleted)
-        {
-            self.reward_image[i] = Some(self.add(kind.image_name(), FileKind::Img(kind.image_index())));
-            changed = true;
-        }
-        changed
-    }
-
-    // 그 미니게임의 보상 사진을 메일에서 내려받았는지 — 메인 게임이 재료를 받는 조건이다.
-    pub fn reward_downloaded(&self, kind: MiniKind) -> bool {
-        self.reward_image[kind.index()].is_some_and(|id| self.ever_downloaded.contains(&id))
     }
 
     pub fn has_mail(&self, id: MailId) -> bool {
@@ -315,7 +209,6 @@ impl FileSystem {
     }
 
     // 예전 저장 파일(mail_log 가 없던 때)의 도착 기록을 mail_log 로 옮긴다 — 불러온 직후 한 번.
-    // 예전 순서는 항상 친구 메일 → 꽃 위치 메일 → 힌트 → 꽃 사진이라 읽음 인덱스도 그대로 맞는다.
     pub fn migrate_mail_log(&mut self) {
         if !self.mail_log.is_empty() {
             return;
@@ -323,49 +216,12 @@ impl FileSystem {
         if self.legacy_mail_arrived {
             self.mail_log.push(MailId::Friend);
         }
-        if self.legacy_mail2_arrived {
-            self.mail_log.push(MailId::Flower);
-        }
-        if self.legacy_extra_mails >= 1 {
-            self.mail_log.push(MailId::Hint);
-        }
-        if self.legacy_extra_mails >= 2 {
-            self.mail_log.push(MailId::Photo);
-        }
         self.legacy_mail_arrived = false;
-        self.legacy_mail2_arrived = false;
-        self.legacy_extra_mails = 0;
     }
 
-    // 꽃 사진 첨부 노드를 (없으면) 만든다.
-    pub fn ensure_flower_image(&mut self) -> FileId {
-        match self.flower_image {
-            Some(id) => id,
-            None => {
-                let id = self.add(crate::gamefiles::FLOWER_IMAGE_NAME, FileKind::Img(crate::gamefiles::FLOWER_IMAGE));
-                self.flower_image = Some(id);
-                id
-            }
-        }
-    }
-
-    // 받은편지함 메시지(mail_log 순서)마다의 첨부 노드 — 친구 메일엔 게임 설치 파일, 꽃 사진
-    // 메일엔 flower.png, 나머지는 없다.
+    // 받은편지함 메시지(mail_log 순서)마다의 첨부 노드 — 친구 메일에만 게임 설치 파일이 붙는다.
     pub fn mail_attachments(&self) -> Vec<Option<FileId>> {
-        self.mail_log
-            .iter()
-            .map(|id| match id {
-                MailId::Friend => self.mail_attachment(),
-                MailId::Photo => self.flower_image,
-                MailId::EyeTask => self.mini_setup[0],
-                MailId::BrainTask => self.mini_setup[1],
-                MailId::FingerTask => self.mini_setup[2],
-                MailId::EyeReward => self.reward_image[0],
-                MailId::BrainReward => self.reward_image[1],
-                MailId::FingerReward => self.reward_image[2],
-                _ => None,
-            })
-            .collect()
+        self.mail_log.iter().map(|id| if *id == MailId::Friend { self.mail_attachment() } else { None }).collect()
     }
 
     // Mail 노드의 첨부(첫 메일에 붙어오는 게임 설치 파일)가 아직 없으면 만들어
@@ -578,17 +434,15 @@ mod tests {
     // mail_log 가 생기기 전 저장 파일(도착 여부를 bool/개수로 기록)이 같은 순서의 mail_log 로 옮겨지고,
     // 읽음 인덱스도 그대로 맞는다.
     #[test]
-    fn legacy_mail_flags_migrate_to_the_log() {
+    fn legacy_mail_flag_migrates_to_the_log() {
         let mut fs = FileSystem::new();
         fs.legacy_mail_arrived = true;
-        fs.legacy_mail2_arrived = true;
-        fs.legacy_extra_mails = 2;
-        fs.mail_read = vec![1];
+        fs.mail_read = vec![0];
         fs.migrate_mail_log();
-        assert_eq!(fs.mail_log, [MailId::Friend, MailId::Flower, MailId::Hint, MailId::Photo]);
-        assert!(fs.is_mail_read(MailId::Flower) && !fs.is_mail_read(MailId::Friend));
+        assert_eq!(fs.mail_log, [MailId::Friend]);
+        assert!(fs.is_mail_read(MailId::Friend));
         fs.migrate_mail_log(); // 한 번 옮긴 뒤엔 다시 안 건드린다
-        assert_eq!(fs.mail_log.len(), 4);
+        assert_eq!(fs.mail_log.len(), 1);
     }
 
     // 게임 진행 상황이 저장 파일(JSON)을 거쳐도 그대로 돌아오고, 이 필드가 없던 예전 저장 파일은
@@ -598,21 +452,14 @@ mod tests {
         let mut fs = FileSystem::new();
         fs.doors_progress.quest_accepted = true;
         fs.doors_progress.has_letter = true;
-        fs.maze_progress.has_can = true;
-        fs.maze_progress.keys = [true, false, true];
-        fs.maze_progress.planted_at = Some(1_759_708_800.5);
         let json = serde_json::to_string(&fs).unwrap();
         let back: FileSystem = serde_json::from_str(&json).unwrap();
         assert_eq!(back.doors_progress, fs.doors_progress);
-        assert_eq!(back.maze_progress, fs.maze_progress);
 
         let mut value: serde_json::Value = serde_json::from_str(&json).unwrap();
-        let obj = value.as_object_mut().unwrap();
-        obj.remove("doors_progress");
-        obj.remove("maze_progress");
+        value.as_object_mut().unwrap().remove("doors_progress");
         let old: FileSystem = serde_json::from_value(value).unwrap();
         assert_eq!(old.doors_progress, DoorsProgress::default());
-        assert_eq!(old.maze_progress, MazeProgress::default());
     }
 
     #[test]
@@ -621,49 +468,9 @@ mod tests {
         assert!(fs.deliver_mail(MailId::Friend));
         assert!(fs.deliver_mail(MailId::Letter));
         assert!(!fs.deliver_mail(MailId::Letter));
-        assert!(fs.deliver_mail(MailId::Flower));
-        assert_eq!(fs.mail_log, [MailId::Friend, MailId::Letter, MailId::Flower]);
+        assert!(fs.deliver_mail(MailId::Outside));
+        assert_eq!(fs.mail_log, [MailId::Friend, MailId::Letter, MailId::Outside]);
         assert_eq!(fs.mail_attachments().len(), 3);
-    }
-
-    // 미니게임 메일은 도착할 때 설치 파일 / 보상 사진 노드를 달고 오고, 사진을 내려받으면 그 게임의 보상이 "받아진" 것으로 친다.
-    // "다시 받기" — 설치 파일을 영구 삭제해도 다시 받을 수 있고, 멀쩡하면 아무것도 바뀌지 않는다.
-    #[test]
-    fn a_deleted_installer_can_be_received_again() {
-        let mut fs = FileSystem::new();
-        fs.deliver_mail(MailId::BrainTask);
-        let first = fs.mini_setup[1].expect("설치 파일 노드");
-        assert!(!fs.resend_mini_mails(MiniKind::Brain), "그대로 있으면 바뀌는 게 없다");
-        fs.delete_permanently(first);
-        assert!(fs.resend_mini_mails(MiniKind::Brain));
-        let second = fs.mini_setup[1].expect("새 설치 파일 노드");
-        assert_ne!(first, second);
-        assert_eq!(fs.mail_attachments().last().copied().flatten(), Some(second), "메일에 새 첨부가 붙는다");
-        assert_eq!(fs.mail_log, [MailId::BrainTask], "메일이 두 번 쌓이지 않는다");
-    }
-
-    #[test]
-    fn minigame_mails_carry_their_files() {
-        let mut fs = FileSystem::new();
-        fs.deliver_mail(MailId::EyeTask);
-        let setup = fs.mini_setup[0].expect("설치 파일 노드");
-        assert!(matches!(fs.get(setup).kind, FileKind::MiniSetup(MiniKind::Eye)));
-        assert_eq!(fs.get(setup).name, "SHY_EYE Setup.exe");
-        assert_eq!(fs.mail_attachments(), [Some(setup)]);
-        assert!(!fs.reward_downloaded(MiniKind::Eye));
-
-        fs.deliver_mail(MailId::EyeReward);
-        let image = fs.reward_image[0].expect("보상 사진 노드");
-        assert!(matches!(fs.get(image).kind, FileKind::Img(i) if i == MiniKind::Eye.image_index()));
-        assert_eq!(fs.get(image).name, "bloodshot_eye.png");
-        assert!(!fs.reward_downloaded(MiniKind::Eye), "메일이 와도 내려받기 전엔 안 받은 것");
-        fs.download(image);
-        assert!(fs.reward_downloaded(MiniKind::Eye) && !fs.reward_downloaded(MiniKind::Brain));
-
-        // 중복 도착은 노드를 또 만들지 않는다.
-        let nodes = fs.all_of_kind(|_| true).len();
-        assert!(!fs.deliver_mail(MailId::EyeReward));
-        assert_eq!(fs.all_of_kind(|_| true).len(), nodes);
     }
 
     // 메모장이 고친 글은 글 파일에만 저장되고 "플레이어가 고친 파일"로 기록되며, 너무 길면 잘린다.
