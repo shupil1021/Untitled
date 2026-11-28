@@ -247,10 +247,10 @@ impl Dialogue {
             let row_y = y + (CHOICE_PAD + i as f32 * CHOICE_ROW_H) * s;
             let selected = i == self.cursor;
             if selected {
-                r.rect(x + 4.0 * s, row_y - 3.0 * s, w - 8.0 * s, CHOICE_ROW_H * s, [0.6, 0.9, 1.0, 0.18]);
-                r.text(x + CHOICE_PAD * s, row_y, ">", k, [0.6, 0.9, 1.0, 1.0]);
+                r.rect(x + 4.0 * s, row_y - 3.0 * s, w - 8.0 * s, CHOICE_ROW_H * s, crate::ui::NAVY);
+                r.text(x + CHOICE_PAD * s, row_y, ">", k, crate::ui::WHITE);
             }
-            let color = if selected { [0.6, 0.9, 1.0, 1.0] } else { [0.8, 0.8, 0.85, 1.0] };
+            let color = if selected { crate::ui::WHITE } else { [0.8, 0.8, 0.85, 1.0] };
             r.text(x + CHOICE_PAD * s + marker_w, row_y, option, k, color);
         }
     }

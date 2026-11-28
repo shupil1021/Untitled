@@ -236,7 +236,7 @@ pub fn open(fs: &FileSystem, id: FileId, settings: &Rc<RefCell<Settings>>) -> Op
                 // 메뉴바+툴바+주소창+상태바(=100) 를 두르고도 왼쪽 안내 패널의 아이콘+
                 // 제목+색줄+설명 문단+링크가 다 들어갈 높이가 필요해서 기존 폴더뷰보다
                 // 좀 더 세로로 넉넉하게 잡았다.
-                size: (400.0, 340.0),
+                size: (410.0, 296.0),
                 maximized: false,
                 resizable: true,
                 maximizable: true,
@@ -250,7 +250,7 @@ pub fn open(fs: &FileSystem, id: FileId, settings: &Rc<RefCell<Settings>>) -> Op
                 app: Box::new(ExplorerApp::new(items, raw_name.clone(), settings.clone())),
                 title: name,
                 // 탭이 없어도 메뉴바/툴바/주소창/상태바 크롬은 그대로 두르므로 여유를 둔다.
-                size: (420.0, 320.0),
+                size: (400.0, 288.0),
                 maximized: false,
                 resizable: true,
                 maximizable: true,
@@ -287,16 +287,16 @@ pub fn open(fs: &FileSystem, id: FileId, settings: &Rc<RefCell<Settings>>) -> Op
             Opened {
                 app: Box::new(MailApp::new(&fs.mail_log, &fs.mail_read, attachments, attachable, sent, settings.clone())),
                 title: name,
-                // Outlook Express/Exchange 참고 레이아웃 — 메뉴바 + 폴더 트리(150) +
+                // Outlook Express/Exchange 참고 레이아웃 — 메뉴바 + 폴더 트리(115) +
                 // 상태바(20)까지 들어가야 해서 기존보다 좌우/위아래로 넉넉해야 한다.
                 // 툴바는 만들었다가 다시 뺐다(기능 없는 버튼이 오히려 헷갈려서).
                 // 스크린샷으로 받은 참고 창 크기에 맞춰 조정.
-                size: (470.0, 340.0),
+                size: (424.0, 320.0),
                 maximized: false,
                 resizable: true,
                 maximizable: true,
                 movable: true,
-                // 폴더 트리(150) + 내용 최소 폭(필드 라벨 76 + 필드 칸 + 여백) + 메뉴바
+                // 폴더 트리(115) + 내용 최소 폭(필드 라벨 76 + 필드 칸 + 여백) + 메뉴바
                 // (20)/상태바(20) 높이 + 뒤로가기 줄/필드 블록/본문/첨부파일 박스가
                 // 겹치지 않는 선.
                 min_size: (400.0, 320.0),
@@ -306,7 +306,7 @@ pub fn open(fs: &FileSystem, id: FileId, settings: &Rc<RefCell<Settings>>) -> Op
             app: Box::new(ExplorerApp::new_tabbed(explorer_tabs(fs, id), raw_name.clone(), settings.clone())),
             title: name,
             // 주소창+트리+상태바까지 두른 고전 탐색기 크롬이 다 들어가게 넉넉히.
-            size: (500.0, 340.0),
+            size: (400.0, 288.0),
             maximized: false,
             resizable: true,
             maximizable: true,
@@ -327,12 +327,12 @@ pub fn open(fs: &FileSystem, id: FileId, settings: &Rc<RefCell<Settings>>) -> Op
         },
         // 설치가 끝나 바탕화면에 생긴 게임(test.exe) — 별도 실행 파일이 아니라 이 OS 안의 창 하나로
         // 돈다. 게임 화면은 창 안에 4:3 으로 맞춰 넣으므로(남는 곳은 검은 띠) 크기
-        // 조절/최대화도 그냥 허용한다. 기본 크기는 클라이언트 영역이 480x360(4:3)이
+        // 조절/최대화도 그냥 허용한다. 기본 크기는 클라이언트 영역이 390x293(4:3)이
         // 되게 테두리(3*2)/타이틀바(20)만큼 더했다.
         FileKind::Game => Opened {
             app: Box::new(DoorsGameApp::new(fs.doors_progress.clone()).with_settings(settings.clone())),
             title: name,
-            size: (486.0, 386.0),
+            size: (396.0, 319.0),
             maximized: false,
             resizable: true,
             maximizable: true,

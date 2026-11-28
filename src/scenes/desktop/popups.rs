@@ -1,6 +1,6 @@
-//! 바탕화면 위의 UI 조각들 — 작업표시줄, 시작 메뉴, 우클릭 메뉴, 시계/와이파이 팝업, 우측 하단 알림(토스트), 삭제 확인창.
+//! 바탕화면 위의 UI 조각들 — 작업표시줄, 시작 메뉴, 우클릭 메뉴, 와이파이 팝업, 우측 하단 알림(토스트), 삭제 확인창.
 
-use super::clock::{civil_date, hour_minute, local_unix_now};
+use super::clock::{hour_minute, local_unix_now};
 use super::*;
 use crate::render::gfx::START_ICON_PX;
 
@@ -285,23 +285,6 @@ impl DesktopScene {
                 self.wm.open(op, Some(mail_id), work);
             }
         }
-    }
-
-    // 시계를 누르면 그 위에 뜨는 날짜 팝업 자리 — 오른쪽 끝을 시계에 맞춘다.
-    pub(super) fn clock_popup_rect(&self) -> Rect {
-        let (w, h) = (150.0, 50.0);
-        let ck = self.clock_rect();
-        Rect::new((ck.x + ck.w - w).max(4.0), SCREEN_H - TASKBAR_H - h, w, h)
-    }
-
-    pub(super) fn draw_clock_popup(&self, r: &mut Renderer, lang: Language) {
-        let pr = self.clock_popup_rect();
-        raised(r, pr.x, pr.y, pr.w, pr.h);
-        r.rect(pr.x, pr.y, pr.w, 20.0, DARK_GRAY);
-        r.text(pr.x + 6.0, pr.y + 2.0, t(lang, s::DATE_TIME), 0.85, WHITE);
-        // 진짜 컴퓨터의 시스템 날짜(이 PC 의 시간대) — 시계와 같은 값.
-        let (y, mo, d) = civil_date(local_unix_now());
-        r.text(pr.x + 8.0, pr.y + 26.0, &format!("{y:04}-{mo:02}-{d:02}"), 0.95, BLACK);
     }
 
     // 와이파이 아이콘을 누르면 뜨는 연결 정보(상태/SSID/IP) 팝업.

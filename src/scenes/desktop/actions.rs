@@ -145,7 +145,7 @@ impl DesktopScene {
             let op = Opened {
                 app,
                 title: display_name(lang, &self.fs.get(explorer_id).name).into_owned(),
-                size: (500.0, 340.0),
+                size: (400.0, 288.0),
                 maximized: false,
                 resizable: true,
                 maximizable: true,

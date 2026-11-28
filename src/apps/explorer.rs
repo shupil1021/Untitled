@@ -266,7 +266,7 @@ impl ExplorerApp {
         ExplorerApp {
             tabs,
             tab: active,
-            sidebar_w: 150.0,
+            sidebar_w: 115.0,
             divider_drag: false,
             list_view: true, // 기본은 가로로 긴 Name/Size 목록 보기
             selected: Vec::new(),

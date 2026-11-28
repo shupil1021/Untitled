@@ -83,7 +83,7 @@ const MENU_H: f32 = 20.0;
 // 왼쪽 트리 폭의 기본값/최소값 — explorer.rs 의 사이드바와 같은 요령으로 드래그해서
 // 조절할 수 있다(MailApp::tree_w). 최대값은 고정 px 대신 창 폭의 비율로 잡아서
 // 창을 아주 좁게 줄여도 오른쪽 내용 칸이 완전히 안 없어지게 한다.
-const FOLDER_TREE_W_DEFAULT: f32 = 150.0;
+const FOLDER_TREE_W_DEFAULT: f32 = 115.0;
 const FOLDER_TREE_W_MIN: f32 = 70.0;
 const FOLDER_TREE_W_MAX_FRAC: f32 = 0.6;
 const DIVIDER_W: f32 = 5.0; // 드래그 판정 폭(실제로 그려지는 선은 1px, 잡기 쉽게 여유를 둔다)

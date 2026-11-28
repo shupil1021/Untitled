@@ -113,7 +113,6 @@ pub struct DesktopScene {
     // true 였거나 이번 세션에서 이미 울렸으면) 더 안 잰다.
     mail_timer: f32,
     toast: Option<Toast>, // 우측 하단에 잠깐 뜨는 알림 — 없으면 안 보임
-    clock_popup: bool,    // 시계를 눌러서 연 날짜 팝업
     toast_timer: f32,                // 위 알림이 사라지기까지 남은 시간
     // PC 시계를 돌렸는지 알아채는 기준점 — 시작할 때의 시스템 시각과 단조 시계. 둘의 흐름이 어긋난 만큼이 시계를 돌린 양이다.
     stage_clock: (crate::foundation::StoryStage, f32), // 지금 이야기 단계와 그 단계에서 흐른 시간 — 단계가 바뀔 때 소요 시간을 로컬 기록에 남긴다
@@ -209,7 +208,6 @@ impl DesktopScene {
             save_timer: 0.0,
             mail_timer: 0.0,
             toast: None,
-            clock_popup: false,
             toast_timer: 0.0,
             stage_clock: (crate::foundation::StoryStage::WaitMail, 0.0),
             erase_confirm: false,
@@ -282,7 +280,6 @@ impl Scene for DesktopScene {
             // 컨텍스트 메뉴를 띄울 때 다른 떠있는 패널/팝업들은 다 닫는다
             // (와이파이 정보 팝업, 시작 메뉴).
             self.wifi_info = None;
-            self.clock_popup = false;
             self.start_open = false;
         } else if let Some(pos) = self.context_menu
             && click
@@ -301,10 +298,6 @@ impl Scene for DesktopScene {
             consumed = true;
             if self.start_button_rect().contains(m.0, m.1) {
                 self.start_open = !self.start_open;
-            } else if self.clock_rect().contains(m.0, m.1) {
-                // 시계를 누르면 날짜 팝업 — 오늘 날짜를 보여준다.
-                self.clock_popup = !self.clock_popup;
-                self.wifi_info = None;
             } else if self.wifi_rect().contains(m.0, m.1) {
                 // 열려있으면 닫고, 닫혀있으면 그제서야 조회한다(SSID/IP 조회가 가벼운 건
                 // 아니라서 매 프레임/아이콘 그릴 때마다 하지 않고 누를 때만 한다).
@@ -320,16 +313,7 @@ impl Scene for DesktopScene {
             }
         }
 
-        // 2.5) 날짜 팝업: 팝업 위 클릭은 흡수, 바깥을 클릭하면 닫는다(시계를 누른 그 클릭은 위에서 이미 처리).
-        if self.clock_popup && click && !consumed {
-            if self.clock_popup_rect().contains(m.0, m.1) {
-                consumed = true;
-            } else {
-                self.clock_popup = false;
-            }
-        }
-
-        // 2.6) 와이파이 정보 팝업: 팝업 위 클릭은 흡수, 바깥을 클릭하면 닫는다.
+        // 2.5) 와이파이 정보 팝업: 팝업 위 클릭은 흡수, 바깥을 클릭하면 닫는다.
         if self.wifi_info.is_some() && click && !consumed {
             if self.wifi_popup_rect().contains(m.0, m.1) {
                 consumed = true;
@@ -409,9 +393,6 @@ impl Scene for DesktopScene {
         if self.wifi_info.is_some() {
             self.draw_wifi_popup(f.r, lang);
         }
-        if self.clock_popup {
-            self.draw_clock_popup(f.r, lang);
-        }
         if !self.erase_confirm {
             self.update_toast(f, work, lang);
         }
@@ -476,14 +457,12 @@ impl Scene for DesktopScene {
             || (self.start_open && self.start_menu_rect(f.r, lang).contains(m.0, m.1))
             || self.context_menu.is_some_and(|pos| Self::context_menu_rect(f.r, lang, pos).contains(m.0, m.1))
             || (self.wifi_info.is_some() && self.wifi_popup_rect().contains(m.0, m.1))
-            || (self.clock_popup && self.clock_popup_rect().contains(m.0, m.1))
             || (self.toast.is_some() && Self::toast_rect().contains(m.0, m.1));
         f.cursor = if over_overlay { CursorKind::Arrow } else { wm_cursor };
         if f.cursor == CursorKind::Arrow {
             let dragging_icon = self.drag.as_ref().is_some_and(|d| d.moved);
             let over_clickable = self.start_button_rect().contains(m.0, m.1)
                 || self.wifi_rect().contains(m.0, m.1)
-                || self.clock_rect().contains(m.0, m.1)
                 || (self.start_open && self.start_menu_rect(f.r, lang).contains(m.0, m.1))
                 || self.context_menu.is_some_and(|pos| Self::context_menu_rect(f.r, lang, pos).contains(m.0, m.1))
                 || taskbar_buttons.iter().any(|(_, _, r, ..)| r.contains(m.0, m.1))

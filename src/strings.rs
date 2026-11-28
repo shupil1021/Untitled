@@ -253,7 +253,6 @@ pub mod desktop {
     pub const DISCONNECTED: S = S { en: "Disconnected", ko: "연결 안 됨", ja: "未接続" };
     pub const UNKNOWN: S = S { en: "(unknown)", ko: "(알 수 없음)", ja: "(不明)" };
     pub const NEW_MAIL: S = S { en: "New Mail", ko: "새 메일", ja: "新着メール" };
-    pub const DATE_TIME: S = S { en: "Date and Time", ko: "날짜 및 시간", ja: "日付と時刻" };
     pub const DOWNLOAD_OPEN_TO_INSTALL: S = S { en: "Double-click it to install.", ko: "더블클릭해서 설치하세요.", ja: "ダブルクリックでインストール。" };
     pub const DOWNLOAD_COMPLETE: S = S { en: "Download Complete", ko: "다운로드 완료", ja: "ダウンロード完了" };
     pub const SAVE_FAILED: S = S { en: "Save Failed", ko: "저장 실패", ja: "保存失敗" };
